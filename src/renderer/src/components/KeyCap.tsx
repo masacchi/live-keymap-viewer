@@ -7,10 +7,13 @@
  *
  * 色の意味は1色に1つ: 色味(色相)はレイヤー、黄は押下、白い実線の枠はShiftで変わるキー、
  * 白い破線(回る)はアンロックで押すキー。styles.cssのトークンを参照。
+ *
+ * 押下が変わったキーだけ描き直すため、メモ化している(keyCapPropsEqual)。比べ方は1段しか見ない
+ * ので、propsに描くたびに作る関数や、中にオブジェクトを持つオブジェクトを渡さない
+ * (毎回違って見え、そのキーが毎回描き直しになる)。
  */
 import { clsx } from 'clsx'
-import type { JSX } from 'react'
-import type { Keycode } from '../keycodes/decode'
+import { type JSX, memo } from 'react'
 import type { KeyLabel } from '../keycodes/labels'
 import type { PhysicalKey } from '../layout/geometry'
 import { layerColor } from '../lib/theme'
@@ -19,7 +22,8 @@ import { joinWords, messages } from '../messages'
 export interface KeyCapProps {
   physical: PhysicalKey
   label: KeyLabel
-  keycode: Keycode
+  /** ツールチップに出す生のキーコード。 */
+  raw: number
   /** このキーを長押しすると出るレイヤー。無ければnull。 */
   holdLayer: number | null
   /** そのレイヤーの名前。無ければ番号で出す。 */
@@ -39,7 +43,7 @@ export interface KeyCapProps {
    * 押していないキーは回数0・濃さ0。
    */
   heat?: { count: number; level: number }
-  /** Shiftが効いているか。Shiftで入る文字が変わるキーは、そちらを主にして目立たせる。 */
+  /** Shiftが効いていて、かつこのキーはShiftで文字が変わるか(KeyboardViewが絞って渡す)。変わるキーは、そちらを主にして目立たせる。 */
   shifted?: boolean
   /**
    * ノブの押し込みキーなら、回したときの割り当て(「↺ 音量−」「↻ 音量+」)。
@@ -49,7 +53,8 @@ export interface KeyCapProps {
    */
   knob?: { ccw: string; cw: string; inward: 'left' | 'right' }
   unit: number
-  onClick?: () => void
+  /** クリックで押す / 離す(モック)。そのキーの行と列を渡して呼ぶ。 */
+  onKeyClick?: (row: number, col: number) => void
 }
 
 const GAP = 0.08
@@ -182,10 +187,10 @@ function Lines({ lines, x, fontSize }: { lines: string[]; x: number; fontSize: n
   )
 }
 
-export function KeyCap({
+function KeyCapView({
   physical,
   label,
-  keycode,
+  raw,
   holdLayer,
   holdLayerName,
   pressed,
@@ -198,8 +203,10 @@ export function KeyCap({
   shifted = false,
   knob,
   unit,
-  onClick
+  onKeyClick
 }: KeyCapProps): JSX.Element {
+  // 描き直すときにしか作られないので、キーごとに作ってよい
+  const onClick = onKeyClick ? () => onKeyClick(physical.row, physical.col) : undefined
   const x = (physical.x + GAP / 2) * unit
   const y = (physical.y + GAP / 2) * unit
   const width = (physical.width - GAP) * unit
@@ -380,13 +387,50 @@ export function KeyCap({
         </>
       )}
 
-      <title>{describe(keycode, label, holdLayer, holdLayerName, heat?.count)}</title>
+      <title>{describe(raw, label, holdLayer, holdLayerName, heat?.count)}</title>
     </g>
   )
 }
 
+/** 値と関数はObject.isで比べる。オブジェクトは中の値を1段だけObject.isで比べる。 */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  return keys.every(
+    (key) =>
+      Object.hasOwn(b, key) &&
+      Object.is((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
+  )
+}
+
+/**
+ * KeyCapのpropsが、描き直さなくてよい同じものか(React.memoの比べ方)。
+ * 値と関数はObject.isで、オブジェクトは中の値を1段だけObject.isで比べる。propの数が違えば違う。
+ *
+ * KeyboardViewは描くたびにlabelやheatを作り直すので、参照で比べると全キーが毎回描き直しになる。
+ * propの名前を並べないのは、propを足したときに比べ忘れて、変わったのに描き直さないのを防ぐため
+ * (足したpropは自動で比べられる)。
+ */
+export function keyCapPropsEqual(
+  prev: Readonly<KeyCapProps>,
+  next: Readonly<KeyCapProps>
+): boolean {
+  const keys = Object.keys(prev)
+  if (keys.length !== Object.keys(next).length) return false
+  return keys.every(
+    (key) =>
+      Object.hasOwn(next, key) &&
+      sameValue((prev as Record<string, unknown>)[key], (next as Record<string, unknown>)[key])
+  )
+}
+
+/** キー1個の描画。押下が変わったキーだけ描き直す(keyCapPropsEqual)。 */
+export const KeyCap = memo(KeyCapView, keyCapPropsEqual)
+
 function describe(
-  keycode: Keycode,
+  raw: number,
   label: KeyLabel,
   holdLayer: number | null,
   holdLayerName: string | undefined,
@@ -398,6 +442,6 @@ function describe(
   if (label.shift) parts.push(messages.keyCap.shift(label.shift))
   if (label.sub) parts.push(label.sub)
   if (label.description) parts.push(label.description)
-  parts.push(`raw 0x${keycode.raw.toString(16).padStart(4, '0')}`)
+  parts.push(`raw 0x${raw.toString(16).padStart(4, '0')}`)
   return parts.join(' / ')
 }

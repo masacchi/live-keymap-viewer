@@ -7,10 +7,13 @@
  * キーマップの読み直しは手動(「キーマップを読み直す」)だけにしてある。接続したときに
  * 読んでいる(キャッシュなら裏で確認している)ので、ウィンドウに戻るたびに読む必要は無い。
  * BTでは1回30秒以上かかり、そのあいだ「読み直し中…」が出続けてしまう。
+ *
+ * 押下が画面に出るまでの時間も、ここで測ってセッションの遅れのログに渡す(lib/paintTiming.ts)。
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LocalStorageDefinitionCache } from '../hid/definitionCache'
 import { LocalStorageKeymapCache } from '../hid/keymapCache'
+import { measurePaint } from '../lib/paintTiming'
 import { report, reportError, reportInfo } from '../lib/report'
 import { nativeHid } from '../platform/tauri'
 import { type ConnectionState, IDLE, KeyboardConnection } from '../session/keyboardConnection'
@@ -78,6 +81,19 @@ export function useVialKeyboard(tappingTerm?: number) {
       void connection.dispose()
     }
   }, [])
+
+  /**
+   * 押下が画面に出るまでの時間を測り、セッションの遅れのログに載せる(lib/paintTiming.ts)。
+   * Appの中で呼ばれるので、図(KeyboardView)の書き換えが済んでから走る。
+   * 片付けは返さない。返すと、次の変更で前の測定を取り消してしまう。
+   */
+  useLayoutEffect(() => {
+    const at = state.layersAt
+    if (at === null) return
+    measurePaint(at, (reflectMs, paintMs) =>
+      connectionRef.current?.recordRender(reflectMs, paintMs)
+    )
+  }, [state.layersAt])
 
   useEffect(() => {
     if (tappingTerm !== undefined) connectionRef.current?.setTappingTerm(tappingTerm)

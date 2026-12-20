@@ -41,10 +41,12 @@ import {
 } from '../hid/vial'
 import { buildGeometry, type KeyboardGeometry } from '../layout/geometry'
 import { messages } from '../messages'
+import { LatencyStats } from './latencyStats'
+import { PollInterval } from './pollInterval'
 import { matrixKey, RoundTripStats, SLOW_LINK_MS } from './roundTripStats'
 
-/** matrixのポーリング間隔。vial-guiも20ms(docs/PROTOCOL.md §8)。 */
-export const MATRIX_POLL_MS = 20
+// 定義はpollInterval.tsにある(あちらからこのファイルを読むと循環するため)
+export { MATRIX_POLL_MS } from './pollInterval'
 /** アンロックのポーリング間隔。vial-guiと同じ。 */
 export const UNLOCK_POLL_MS = 200
 /**
@@ -120,14 +122,20 @@ export interface SessionState {
   stalled: boolean
   /**
    * 往復時間(ms、整数)。押下を読んでいるあいだだけ、ROUND_TRIP_PUBLISH_MSに1回まで更新する
-   * (20msごとに変わるたびに画面を描き直さないため)。測らないトランスポートではnull。
+   * (読むたびに変わるのを画面に渡して描き直さないため)。測らないトランスポートではnull。
    */
   roundTripMs: number | null
   /** 最初の読み込みの進み具合。読み込み中だけ入る。 */
   loading: LoadProgress | null
+  /**
+   * layersを作った応答を受けた時刻(長押しのタイマーで変わったときは、判定した時刻)。セッションの時計
+   * (既定はperformance.now)。画面に出るまでの時間を測るのに使う(lib/paintTiming.ts)。まだ無ければnull。
+   */
+  layersAt: number | null
 }
 
 export interface SessionOptions {
+  /** 押下を読むふだんの間隔(ms)。往復が速い接続では縮める(pollInterval.ts)。 */
   matrixPollMs?: number
   unlockPollMs?: number
   /** 時計。テストで差し替える。 */
@@ -142,6 +150,7 @@ export interface SessionOptions {
   tappingTerm?: number
   /**
    * ログに残す。遅い接続(Bluetooth)では、押下を読む往復の時間を1分ごとに残す(roundTripStats.ts)。
+   * どの接続でも、押下が変わった窓の遅れを残す(latencyStats.ts)。
    * 無ければ残さない(モック)。
    */
   log?: (level: ReportLevel, message: string) => void
@@ -183,10 +192,13 @@ export class KeyboardSession {
   private started = false
   /** 動いているループの世代。進めると古いループは次の確認で抜ける。 */
   private generation = 0
-  /** 前回通知した画面の指紋。20msごとの無駄な再描画を避ける。 */
+  /** 前回通知した画面の指紋。読むたびの無駄な再描画を避ける。 */
   private lastSignature = ''
 
-  private readonly matrixPollMs: number
+  /** 押下を読む間隔。ループを入れ替えても、速いかどうかと戻した時刻を引き継ぐ。 */
+  private readonly pollInterval: PollInterval
+  /** 遅れの集計。接続ごとに窓を数えるので、ループを入れ替えても引き継ぐ。 */
+  private readonly latency = new LatencyStats()
   private readonly unlockPollMs: number
   private readonly log: SessionOptions['log']
   /** 次に長押しが確定する時刻に掛けたタイマー(scheduleDecision)。 */
@@ -208,7 +220,7 @@ export class KeyboardSession {
     options: SessionOptions = {}
   ) {
     this.log = options.log
-    this.matrixPollMs = options.matrixPollMs ?? MATRIX_POLL_MS
+    this.pollInterval = new PollInterval({ normalMs: options.matrixPollMs })
     this.unlockPollMs = options.unlockPollMs ?? UNLOCK_POLL_MS
     this.now = options.now ?? (() => performance.now())
     this.sleep = options.sleep ?? defaultSleep
@@ -227,7 +239,8 @@ export class KeyboardSession {
       reloading: false,
       stalled: false,
       roundTripMs: null,
-      loading: null
+      loading: null,
+      layersAt: null
     }
   }
 
@@ -355,6 +368,15 @@ export class KeyboardSession {
     }
   }
 
+  /**
+   * 画面に出るまでの時間を受け取り、遅れのログに載せる(hooks/useVialKeyboard.ts → KeyboardConnection)。
+   * 破棄したあとは何もしない。
+   */
+  recordRender(reflectMs: number, paintMs: number): void {
+    if (this.disposed) return
+    this.latency.addRender(reflectMs, paintMs)
+  }
+
   /** ループを止めて閉じる。以後、通知は一切出さない。 */
   async dispose(): Promise<void> {
     if (this.disposed) return
@@ -404,12 +426,16 @@ export class KeyboardSession {
     }
   }
 
-  /** 見た目が変わったときだけ知らせる(20msごとに同じ図を描き直さないように)。 */
-  private publishLayers(layers: LayerSnapshot): void {
+  /**
+   * 見た目が変わったときだけ知らせる(読むたびに同じ図を描き直さないように)。
+   * atは変わったもとの時刻で、画面に出るまでを測るために添える(layersAt)。
+   * 通知と一緒にしか変わらないので、図が変わらない読み取りでは測りも始まらない。
+   */
+  private publishLayers(layers: LayerSnapshot, at: number): void {
     const signature = signatureOf(layers)
     if (signature === this.lastSignature) return
     this.lastSignature = signature
-    this.update({ layers })
+    this.update({ layers, layersAt: at })
   }
 
   /**
@@ -419,7 +445,7 @@ export class KeyboardSession {
    * レイヤーが出るまで「判定時間」ではなく「応答2回分」(0.5〜1秒)かかる。離したことは、BLEでは
    * キーを離したときに通信が起きてすぐ分かるはずなので、それまでは押したままとみなす
    * (LayerEngine.advance。前提はログで確かめる。session/roundTripStats.ts)。
-   * USB(20msごと)でも、判定が次の読み取りを待たなくなるだけで、害は無い。
+   * USB(8msごと)でも、判定が次の読み取りを待たなくなるだけで、害は無い。
    */
   private scheduleDecision(gen: number, engine: LayerEngine): void {
     if (this.decisionTimer !== null) clearTimeout(this.decisionTimer)
@@ -430,7 +456,8 @@ export class KeyboardSession {
       () => {
         this.decisionTimer = null
         if (!this.alive(gen) || this.current.engine !== engine) return
-        this.publishLayers(engine.advance(this.now()))
+        const now = this.now()
+        this.publishLayers(engine.advance(now), now)
         this.scheduleDecision(gen, engine)
       },
       Math.max(0, at - this.now())
@@ -594,7 +621,7 @@ export class KeyboardSession {
   }
 
   /**
-   * matrixを読み続ける。1往復 → 残りの時間だけ待つ、の繰り返し。
+   * matrixを読み続ける。1往復 → 残りの時間だけ待つ、の繰り返し。間隔は往復の速さで決める(pollInterval.ts)。
    * 応答が遅いときは自然に間隔が延びる(要求を積み上げない)。
    */
   private async runPolling(
@@ -617,6 +644,8 @@ export class KeyboardSession {
     const stats = new RoundTripStats()
     let statsLoggedAt = this.now()
     let previousMatrix: string | null = null
+    /** 前の要求を出した時刻。読む間隔の計測に使う。 */
+    let previousStarted: number | null = null
     try {
       while (this.alive(gen)) {
         const started = this.now()
@@ -638,13 +667,24 @@ export class KeyboardSession {
         for (const wake of this.readWaiters.splice(0)) wake()
         const answered = this.now()
         const key = matrixKey(matrix)
-        if (previousMatrix !== null) stats.add(answered - started, key !== previousMatrix)
+        const changed = previousMatrix !== null && key !== previousMatrix
+        if (previousMatrix !== null) stats.add(answered - started, changed)
         previousMatrix = key
+        // 読めなかった回(タイムアウト)は数えず、previousStartedも進めない。次に読めた回の間隔に
+        // 詰まっていた分が入るが、それも実際の間隔
+        this.latency.addRead(
+          previousStarted === null ? null : started - previousStarted,
+          answered - started,
+          changed
+        )
+        previousStarted = started
         if (answered - statsLoggedAt >= ROUND_TRIP_LOG_MS) {
           statsLoggedAt = answered
           const line = stats.flush()
           if (line) this.log?.('info', line)
         }
+        const latencyLine = this.latency.flushIfDue(answered, this.pollInterval.ms)
+        if (latencyLine) this.log?.('info', latencyLine)
         if (stalledSince !== null) {
           stalledSince = null
           this.update({ stalled: false })
@@ -656,10 +696,11 @@ export class KeyboardSession {
           if (rounded !== this.current.roundTripMs) this.update({ roundTripMs: rounded })
         }
 
-        this.publishLayers(engine.update(matrix, this.now()))
+        this.publishLayers(engine.update(matrix, this.now()), answered)
         this.scheduleDecision(gen, engine)
 
-        const rest = this.matrixPollMs - (this.now() - started)
+        if (this.pollInterval.update(this.transport.roundTripMs, answered)) this.latency.addSwitch()
+        const rest = this.pollInterval.ms - (this.now() - started)
         await this.sleep(Math.max(0, rest))
       }
     } catch (error) {

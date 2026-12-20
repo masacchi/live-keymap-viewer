@@ -163,6 +163,9 @@ tests/
   pdfExport                                   PDFに添付するkeymap.json・メタデータ・印刷用の1枚
   dynamicEntries                              マクロ(Vialの形式)とコンボを読む・ほどく・説明にする
   heatmap                                     打鍵のヒートマップ(数え方・濃さ・保存)
+  pollInterval / latencyStats / paintTiming   押下を読む間隔の決め方、遅れの集計、画面に出るまでの測り方
+  latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
+  keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
 
 src-tauri/src/*.rsの#[cfg(test)]              設定の検証・画面外からの復帰・ログの時刻など
                                               (npm run check:rustで動く)

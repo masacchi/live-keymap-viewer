@@ -22,7 +22,10 @@ export interface KeyboardViewProps {
   /** アンロックのために押すべきキー。ロック中だけ渡す。 */
   unlockKeys?: Array<{ row: number; col: number }>
   unit?: number
-  /** キーをクリックしたとき。モックでキーを押す/離すのに使う(実機では渡さない)。 */
+  /**
+   * キーをクリックしたとき。モックでキーを押す/離すのに使う(実機では渡さない)。
+   * 全キーにそのまま渡す。描くたびに作り直す関数を渡すと、KeyCapのメモ化が効かない。
+   */
   onKeyClick?: (row: number, col: number) => void
   /**
    * 実際の状態とは別に、このレイヤーを図に出す(プレビュー)。透過のキーは既定レイヤーの
@@ -197,7 +200,7 @@ export function KeyboardView({
             key={id}
             physical={physical}
             label={label}
-            keycode={keycode}
+            raw={keycode.raw}
             holdLayer={holdLayer}
             holdLayerName={holdLayer !== null ? layerNames[holdLayer] : undefined}
             pressed={held !== undefined}
@@ -208,10 +211,10 @@ export function KeyboardView({
             highlight={highlightSet.has(id)}
             flash={flashSet.has(id)}
             heat={heat && { count: heat.counts[id] ?? 0, level: heat.levels.get(id) ?? 0 }}
-            shifted={shifted}
+            shifted={shifted && Boolean(label.shift)}
             knob={knobs.onKeys.get(id)}
             unit={unit}
-            onClick={onKeyClick && (() => onKeyClick(physical.row, physical.col))}
+            onKeyClick={onKeyClick}
           />
         )
       })}

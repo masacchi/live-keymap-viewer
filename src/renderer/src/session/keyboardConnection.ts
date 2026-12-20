@@ -68,6 +68,7 @@ export const IDLE: ConnectionState = {
   stalled: false,
   roundTripMs: null,
   loading: null,
+  layersAt: null,
   reconnecting: false,
   mock: false
 }
@@ -355,6 +356,14 @@ export class KeyboardConnection {
     const open = this.options.openTransport ?? ((d: HIDDevice) => new WebHidTransport(d))
     this.device = device
     await this.attach(open(device), true)
+  }
+
+  /**
+   * 画面に出るまでの時間を、いまのセッションの遅れのログに渡す。セッションが無ければ何もしない。
+   * モックのセッションはログを持たないので、集計しても何も残らない。
+   */
+  recordRender(reflectMs: number, paintMs: number): void {
+    this.session?.recordRender(reflectMs, paintMs)
   }
 
   /** 長押しと見なすまでの時間(設定)。いまのセッションにも、これから作るセッションにも効かせる。 */
