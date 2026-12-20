@@ -9,6 +9,7 @@ Vialキーボード(Cornix LP)の押しているキーとレイヤーをリア�
 - 手順・よくある変更: docs/DEVELOPMENT.md
 - プロトコル: docs/PROTOCOL.md
 - 現状・制約・今後: docs/STATUS.md
+- **これから足す機能の方針と進め方: docs/ROADMAP.md**(機能を足す作業はまずこれを読む)
 - **Bluetooth対応の調査と実装計画: docs/BLUETOOTH.md**(BTの作業はまずこれを読む)
 
 ## コマンド
