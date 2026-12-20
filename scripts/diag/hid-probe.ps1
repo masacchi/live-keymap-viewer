@@ -5,8 +5,9 @@
 #   npm run diag:hid -- 3434         # 別のVID
 #
 # VIDを含むHIDインターフェースを列挙し、用途(UsagePage / Usage)とレポート長を出す。
-# usagePage 0xFF60のものには、Vialの「キーボードIDの問い合わせ」[0xFE, 0x00]を1回だけ送り、
-# 応答と往復時間を出す(アプリが接続時に最初に送るのと同じ無害な問い合わせ)。
+# usagePage 0xFF60のものには、Vialの「キーボードIDの問い合わせ」[0xFE, 0x00]を送り、
+# 応答と往復時間を出す(アプリが接続時に最初に送るのと同じ無害な問い合わせ)。答えたら、同じ問い合わせを
+# 続けて・100ms空けて・1秒空けて送り、往復がどう変わるかも出す(Bluetoothの遅さの切り分け)。
 #
 # 「OSからは答えるのにアプリでは駄目」なら、原因はアプリ側にある。docs/BLUETOOTH.md §2.6。
 param([string]$VendorId = 'e118')
@@ -58,6 +59,20 @@ public static class HidProbe {
     SetupDiDestroyDeviceInfoList(set);
   }
 
+  // 同じ問い合わせをcount回送り、1回ごとの往復(ms)を並べて出す。gapMsは応答から次を送るまでの間
+  static void Burst(FileStream fs, byte[] req, int inputLength, string label, int count, int gapMs) {
+    var times = new System.Collections.Generic.List<string>();
+    for (int i = 0; i < count; i++) {
+      if (gapMs > 0) System.Threading.Thread.Sleep(gapMs);
+      var sw = System.Diagnostics.Stopwatch.StartNew();
+      fs.Write(req, 0, req.Length);
+      var t = fs.ReadAsync(new byte[inputLength], 0, inputLength);
+      if (!t.Wait(3000)) { times.Add("応答なし"); break; }
+      times.Add(sw.ElapsedMilliseconds.ToString());
+    }
+    Console.WriteLine("  " + label + " x" + count + " (ms): " + string.Join(" ", times));
+  }
+
   static void Probe(string path, ushort vendorId) {
     // VID はパスの文字列ではなく、デバイスの属性で確かめる(関係ない機器に送らないため)
     var a = new HIDD_ATTRIBUTES(); a.Size = Marshal.SizeOf(a);
@@ -89,6 +104,12 @@ public static class HidProbe {
         // Vial なら data[0..3] に vial_protocol が入る。VIA だけの機器は 0xFF(id_unhandled)を返す
         if (res[1] == 0xFF) Console.WriteLine("  -> 0xFF: Vialではない(VIAだけの機器)");
         else Console.WriteLine("  vial_protocol = " + BitConverter.ToUInt32(res, 1));
+        // 続けて送ったときの往復。Bluetoothでは、キーボードは送るものが無いあいだ受信を休む
+        // (スレーブレイテンシ)ので、1回目は遅い。応答の直後に次を送れば休む前に届くのか、
+        // あいだを空けるとまた遅くなるのかを見る(docs/BLUETOOTH.md §2.4)
+        Burst(fs, req, res.Length, "続けて送る", 20, 0);
+        Burst(fs, req, res.Length, "100ms空けて送る", 5, 100);
+        Burst(fs, req, res.Length, "1秒空けて送る", 3, 1000);
       } else {
         Console.WriteLine("  NO REPLY within 3000 ms");
       }
