@@ -45,6 +45,17 @@ fn main() {
     velopack::VelopackApp::build().run();
 
     let app = tauri::Builder::default()
+        // 2つ目の起動を防ぐ。同じキーボードに2つのプロセスが話しかけると、照合できない0xFE系の
+        // 応答を取り違えるため(docs/ARCHITECTURE.md §6)。ほかのプラグインより先に登録する
+        // (2つ目はここで終わるので、ショートカットや自動起動の登録まで進めない)。
+        // 同じアプリかどうかは、tauri.conf.jsonのidentifierで決まる(Windowsはそれを名前にした
+        // ミューテックスと隠しウィンドウ)。開発版はidentifierに`-dev`が付く(scripts/package-win.mjs)
+        // ので、リリース版とは別のアプリとして並べて動かせる。semverの機能は使わない
+        // (使うと版が違えば別のアプリになり、更新の直後に新旧が同時に動けてしまう)
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // 先に動いている方を前に出す(トレイの左クリックと同じ。オーバーレイのときも同じ扱い)
+            tray::bring_to_front(app);
+        }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // PDFの保存先を選ぶダイアログ(pdf.rs)
         .plugin(tauri_plugin_dialog::init())

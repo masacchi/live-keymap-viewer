@@ -18,6 +18,14 @@ const SHOW: &str = "show";
 const TOGGLE: &str = "toggle";
 const QUIT: &str = "quit";
 
+/// ウィンドウを前に出す。トレイの左クリックと、2つ目の起動(main.rs)で使う。
+/// 起動の途中(ウィンドウの管理を置く前)に呼ばれても、何もしない。
+pub fn bring_to_front(app: &AppHandle) {
+    if let Some(windows) = app.try_state::<Arc<WindowManager>>() {
+        windows.show();
+    }
+}
+
 /// トレイのアイコンを作る。左クリックでウィンドウを前に出し、右クリックでメニューを出す。
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, SHOW, "ウィンドウを前に出す", true, None::<&str>)?;
@@ -54,7 +62,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                tray.app_handle().state::<Arc<WindowManager>>().show();
+                bring_to_front(tray.app_handle());
             }
         });
     if let Some(icon) = app.default_window_icon() {
