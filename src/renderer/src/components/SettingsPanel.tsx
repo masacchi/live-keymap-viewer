@@ -381,6 +381,7 @@ export function SettingsPanel({
         <PercentSlider
           label={messages.settings.fadedOpacity}
           title={messages.settings.fadedOpacityHint}
+          zeroLabel={messages.settings.fadedHidden}
           value={settings.overlayFadedOpacity}
           min={0}
           max={OVERLAY_FADED_OPACITY_MAX}

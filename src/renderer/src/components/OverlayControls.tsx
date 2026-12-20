@@ -211,6 +211,7 @@ export function OverlayControls({
             <PercentSlider
               label={messages.overlay.fadedOpacity}
               title={messages.overlay.fadedOpacityHint}
+              zeroLabel={messages.overlay.fadedHidden}
               value={settings.overlayFadedOpacity}
               min={0}
               max={OVERLAY_FADED_OPACITY_MAX}

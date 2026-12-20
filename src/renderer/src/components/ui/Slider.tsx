@@ -63,13 +63,23 @@ export function Slider({
   )
 }
 
-export type PercentSliderProps = Omit<SliderProps, 'step' | 'format'>
+export type PercentSliderProps = Omit<SliderProps, 'step' | 'format'> & {
+  /** 0%のときに「0%」の代わりに出す言葉(0で何かが消えるとき、「0%」だけでは分からない)。 */
+  zeroLabel?: string
+}
 
 /**
  * 割合(0〜1)を5%刻みで選ぶ。スライダーには整数の%で渡す(0.05刻みの小数のままだと
  * 0.35000000000000003のような値が戻ってくる)。
  */
-export function PercentSlider({ value, min, max, onChange, ...props }: PercentSliderProps) {
+export function PercentSlider({
+  value,
+  min,
+  max,
+  onChange,
+  zeroLabel,
+  ...props
+}: PercentSliderProps) {
   return (
     <Slider
       {...props}
@@ -77,7 +87,7 @@ export function PercentSlider({ value, min, max, onChange, ...props }: PercentSl
       min={Math.round(min * 100)}
       max={Math.round(max * 100)}
       step={5}
-      format={(percent) => `${percent}%`}
+      format={(percent) => (percent === 0 && zeroLabel ? zeroLabel : `${percent}%`)}
       onChange={(percent) => onChange(percent / 100)}
     />
   )
