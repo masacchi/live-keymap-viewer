@@ -332,6 +332,11 @@ CIも読む(入れたcargo-xwinもキャッシュに残るので、ビルドし�
 | `v*`のタグのpush | ビルドして、GitHubのリリースを作って載せる(`vpk upload github`)。**インストール済みのアプリはここから更新する** |
 | 手動(Actions → 「Windows版のビルド」→ Run workflow) | 選んだブランチでビルドする。「タグ」を書けばリリースも作る(無いタグなら、ビルドしたcommitに付ける)。書かなければdev-buildを更新する |
 
+プルリクエストでは、[.github/workflows/check.yml](../.github/workflows/check.yml)が`npm run check`と
+`npm run check:rust`だけを流す(マージしてから落ちて、mainが壊れたままにならないように)。道具の入れ方は
+build-windows.ymlと同じで、vpkと.NETは入れない。ビルドとリリースはせず、権限は`contents: read`だけ。
+同じPRに新しいpushが来たら、古い実行は止める。
+
 リリースするとき:
 
 ```bash
