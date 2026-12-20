@@ -126,6 +126,7 @@ function createApi(chooser: DeviceChooser): RendererApi {
     moveBy: (dx, dy) => send('window_move_by', { dx, dy }),
     resizeBy: (dw, dh) => send('window_resize_by', { dw, dh }),
     snapWindow: (target) => send('window_snap', { target }),
+    setOverlayCrop: (crop) => send('window_set_overlay_crop', { crop }),
 
     onChooseDevice: (handler) => chooser.subscribe(handler),
     chooseDevice: (deviceId) => chooser.resolve(deviceId),

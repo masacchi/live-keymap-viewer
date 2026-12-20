@@ -70,6 +70,17 @@ export interface PdfExport {
 /** オーバーレイを寄せる先。次のモニターへは、いまのモニターの中での位置の割合を保つ。 */
 export type SnapTarget = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'next-monitor'
 
+/**
+ * オーバーレイの図を片手に切り取ったときの、ウィンドウの幅の決め方(src-tauri/src/settings.rsのOverlayCrop)。
+ * Rustは両手のときの位置と大きさを覚えておき、ウィンドウの幅のうち図の部分だけをratio倍にする。
+ */
+export interface OverlayCrop {
+  /** 図の幅のうち、出している側の割合(0より大きく1以下)。両手なら1。 */
+  ratio: number
+  /** 図の左右にある、幅の変わらない部分(余白と枠。論理px)。 */
+  chrome: number
+}
+
 /** 画面からRust側に頼めること。画面が使うものだけを置く。 */
 export interface RendererApi {
   /** 版・ビルド時刻・ログの置き場所。設定パネルに出す。 */
@@ -128,6 +139,11 @@ export interface RendererApi {
   resizeBy(dw: number, dh: number): void
   /** オーバーレイを画面の四隅や次のモニターへ寄せる(src-tauri/src/settings.rsのsnap_bounds)。 */
   snapWindow(target: SnapTarget): void
+  /**
+   * オーバーレイの図を片手に切り取った割合を伝える。Rustはキーの大きさが変わらないようウィンドウの幅を変える
+   * (高さは変えない。両手に戻せば元の幅に戻る)。保存する位置と大きさ(overlayBounds)はいつも両手のときのもの。
+   */
+  setOverlayCrop(crop: OverlayCrop): void
 
   /** 選択画面に候補を出すときのハンドラを登録する。戻り値を呼ぶと解除。 */
   onChooseDevice(handler: (devices: HidCandidate[]) => void): () => void

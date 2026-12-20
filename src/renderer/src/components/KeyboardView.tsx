@@ -1,5 +1,5 @@
 /** キーボード全体のSVG。物理配置は定義のKLEから来るので固定データは持たない。 */
-import { type JSX, useMemo } from 'react'
+import { type JSX, useEffect, useMemo } from 'react'
 import type { LayerEngine, LayerSnapshot } from '../engine/layerState'
 import type { KeyboardSnapshot } from '../hid/vial'
 import { decodeKeycode, MOD_SHIFT } from '../keycodes/decode'
@@ -9,6 +9,7 @@ import { layoutEncoderStrip, viewBoxFor } from '../layout/encoderStrip'
 import { type KeyboardGeometry, keyId, visibleKeys } from '../layout/geometry'
 import { knobButtonsFor } from '../layout/knobButtons'
 import { decodeLayoutOptions } from '../layout/layoutOptions'
+import { findHandSplit, type HandSide, type KnobLabelSpan, planHandView } from '../layout/oneHand'
 import { layerColor } from '../lib/theme'
 import { joinWords, messages } from '../messages'
 import { KeyCap } from './KeyCap'
@@ -46,6 +47,16 @@ export interface KeyboardViewProps {
    * 渡さなければ重ねない。
    */
   heat?: { counts: Readonly<Record<string, number>>; levels: ReadonlyMap<string, number> }
+  /**
+   * 片手だけを描くとき、その側。両手ならnull(既定)。左右に分かれていないキーボードでは無視して両手で描く。
+   * 出す側のキーを元の位置のまま描き、viewBoxを切り詰める(layout/oneHand.ts)。
+   */
+  hand?: HandSide | null
+  /**
+   * 図の幅のうち、出している側の割合(両手なら1)が決まった・変わったとき。オーバーレイのウィンドウの幅を
+   * 合わせるのに使う(App)。ノブの文字は全レイヤーで数えるので、レイヤーを変えても変わらない。
+   */
+  onWidthRatio?: (ratio: number) => void
 }
 
 /** ノブの割り当て文字の大きさ(px)。styles.cssの.encoder-labelと揃える。 */
@@ -64,7 +75,9 @@ export function KeyboardView({
   layerNames = [],
   highlightKeys = [],
   flashKeys = [],
-  heat
+  heat,
+  hand = null,
+  onWidthRatio
 }: KeyboardViewProps): JSX.Element {
   // Shiftを押しているあいだは、Shiftで入る文字の方を目立たせる
   const shifted = (layers.mods & MOD_SHIFT) !== 0
@@ -114,54 +127,89 @@ export function KeyboardView({
     [highlightKeys]
   )
 
+  // 左右の境目は、レイアウトの選択に関係なく全キーで求める(選択を変えるたびに分かれ方が変わらないように)
+  const split = useMemo(() => findHandSplit(geometry.keys), [geometry.keys])
+
   /**
    * ノブの割り当て(図に出しているレイヤーの)。押し込みキーが分かるノブはそのキーに付けて、
-   * キーを円く描き、上下に挟んで出す。分からないものは図の下にまとめる(同じ上下の形で)
+   * キーを円く描き、上下に挟んで出す。分からないものは図の下にまとめる(同じ上下の形で)。
+   * spansは片手の図の範囲に、全レイヤーの文字のはみ出しを入れるのに使う
    */
   const knobs = useMemo(() => {
     const buttons = knobButtonsFor(snapshot.definition)
     const onKeys = new Map<string, { ccw: string; cw: string; inward: 'left' | 'right' }>()
+    const spans: KnobLabelSpan[] = []
     const centerX = (geometry.keyBounds.minX + geometry.keyBounds.maxX) / 2
     const rest: Array<{ index: number; ccw: string; cw: string }> = []
-    for (const knob of geometry.encoders
-      .filter((encoder) => encoder.direction === 0)
-      .sort((a, b) => a.index - b.index)) {
-      const assigned = snapshot.encoders[view.displayLayer]?.[knob.index]
-      const labels = {
-        index: knob.index,
+    const labelsAt = (layer: number, index: number) => {
+      const assigned = snapshot.encoders[layer]?.[index]
+      return {
         ccw: assigned?.[0] !== undefined ? `↺ ${labelOf(assigned[0])}` : '',
         cw: assigned?.[1] !== undefined ? `↻ ${labelOf(assigned[1])}` : ''
       }
+    }
+    for (const knob of geometry.encoders
+      .filter((encoder) => encoder.direction === 0)
+      .sort((a, b) => a.index - b.index)) {
+      const labels = labelsAt(view.displayLayer, knob.index)
       const button = buttons.find((b) => b.index === knob.index)
       const id = button && keyId(button.row, button.col)
       // 押し込みキーが図に出ていなければ(レイアウトの選択で隠れているなど)、下にまとめる
       const key = id ? keys.find((k) => keyId(k.row, k.col) === id) : undefined
       if (id && key) {
-        // 図の中央がキーのどちら側か。キーの幅に収まらない割り当ての文字は、そちらへ伸ばす
+        // 図の中央がキーのどちら側か。キーの幅に収まらない割り当ての文字は、そちらへ伸ばす。
+        // 基準は片手のときもキーボード全体の中央(出している側の中央にすると、右手の右のノブは
+        // 外側へ伸びて隣のH・Nにかかる)。押し込みキーが隠れている側にあれば、planHandViewが
+        // 描くキーにも範囲にも入れないので、ここでは分けない
         const inward = key.x + key.width / 2 > centerX ? 'left' : 'right'
-        onKeys.set(id, { ccw: labels.ccw, cw: labels.cw, inward })
-      } else rest.push(labels)
+        onKeys.set(id, { ...labels, inward })
+        spans.push({
+          key,
+          inward,
+          labels: Array.from({ length: snapshot.layers }, (_, layer) => labelsAt(layer, knob.index))
+        })
+      } else rest.push({ index: knob.index, ...labels })
     }
-    const strip = layoutEncoderStrip({
-      items: rest,
-      keyBounds: geometry.keyBounds,
-      unit,
-      fontSize: ENCODER_FONT
-    })
-    return { onKeys, strip }
+    return { onKeys, spans, rest }
   }, [
     snapshot.definition,
     snapshot.encoders,
+    snapshot.layers,
     keys,
     geometry.encoders,
     geometry.keyBounds,
     view.displayLayer,
-    labelOf,
-    unit
+    labelOf
   ])
-  const { strip } = knobs
 
-  const viewBox = viewBoxFor(geometry.keyBounds, strip, unit)
+  const handView = useMemo(
+    () =>
+      planHandView({
+        keys,
+        keyBounds: geometry.keyBounds,
+        split,
+        side: hand,
+        knobLabels: knobs.spans,
+        unit
+      }),
+    [keys, geometry.keyBounds, split, hand, knobs.spans, unit]
+  )
+  // 帯の中央は、出している側の範囲の中央(両手ならkeyBoundsなので今と同じ)
+  const strip = useMemo(
+    () =>
+      layoutEncoderStrip({
+        items: knobs.rest,
+        keyBounds: handView.bounds,
+        unit,
+        fontSize: ENCODER_FONT
+      }),
+    [knobs.rest, handView.bounds, unit]
+  )
+  useEffect(() => {
+    onWidthRatio?.(handView.widthRatio)
+  }, [onWidthRatio, handView.widthRatio])
+
+  const viewBox = viewBoxFor(handView.bounds, strip, unit)
 
   return (
     <svg
@@ -184,7 +232,7 @@ export function KeyboardView({
         </g>
       ))}
 
-      {keys.map((physical) => {
+      {handView.keys.map((physical) => {
         const id = keyId(physical.row, physical.col)
         const resolved = engine.resolveKey(physical.row, physical.col, view)
         const held = layers.held.get(id)

@@ -146,6 +146,12 @@ export const messages = {
     shift: (text: string) => `Shift: ${text}`
   },
 
+  /** 片手だけの表示(オーバーレイ)の選択。操作パネルと設定パネルで同じもの(components/HandPicker.tsx)。 */
+  hand: {
+    label: '表示する手',
+    options: { both: '両手', left: '左手', right: '右手' }
+  },
+
   keyboardView: {
     label: (layer: number, name?: string) =>
       `レイヤー${layer}${name ? `(${name})` : ''}のキーマップ`
@@ -232,6 +238,8 @@ export const messages = {
       'すりガラスのようにぼかします(Windows 11)。強さはOSが決めます。薄くしているあいだは外れます',
     blurUnsupported: 'Windows 11でだけ使えます',
     overlayPanelToo: 'オーバーレイの左上のパネルからも変えられます',
+    overlayHandHint:
+      'オーバーレイで、左右に分かれたキーボードの片側だけを出します。キーの大きさはそのままで、ウィンドウの幅が変わります(通常ウィンドウはいつも両手です)。アンロック中など、押しているキーを読めていないあいだは両手で出します',
     heatmap: '打鍵のヒートマップ',
     heatmapCount: 'キーごとに押した回数を数える',
     heatmapHint:
@@ -315,7 +323,9 @@ export const messages = {
       'bottom-right': '右下に寄せる',
       'next-monitor': '次のモニターへ移す'
     },
-    snapLabel: '寄せる'
+    snapLabel: '寄せる',
+    handHint:
+      '左右に分かれたキーボードで、片側だけを出します。キーの大きさはそのままで、ウィンドウの幅が変わります。アンロック中など、押しているキーを読めていないあいだは両手で出します'
   },
 
   symbols: {

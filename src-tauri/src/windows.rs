@@ -24,8 +24,9 @@ use tauri::{
 use crate::hid::HidBridge;
 use crate::logfile;
 use crate::settings::{
-    Bounds, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, Settings, SettingsStore, SnapTarget, WindowMode,
-    ensure_on_screen, patch, snap_bounds,
+    Bounds, CropAnchor, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, OverlayCrop, Settings, SettingsStore,
+    SnapTarget, WindowMode, cropped_min_width, ensure_on_screen, patch, recrop_bounds, snap_bounds,
+    uncrop_bounds,
 };
 
 /// モードを切り替えるとき、古いウィンドウがキーボードを解放するのを待つ上限。
@@ -77,6 +78,9 @@ struct State {
     ignoring_cursor: bool,
     /// 作ったウィンドウの数。ラベル(main-1, main-2, …)に使う。
     created: u32,
+    /// オーバーレイの図を片手に切り取っている割合と、動かさない端(画面が送る。settings.rsのrecrop_bounds)。
+    /// ウィンドウを差し替えたらNONEに戻す(新しいウィンドウは両手の幅で作り、その画面が送り直す)。
+    crop: (OverlayCrop, CropAnchor),
 }
 
 impl WindowManager {
@@ -95,6 +99,7 @@ impl WindowManager {
                 blur_on: None,
                 ignoring_cursor: false,
                 created: 0,
+                crop: (OverlayCrop::NONE, CropAnchor::Left),
             }),
         })
     }
@@ -152,8 +157,20 @@ impl WindowManager {
         if next == self.mode() && old.is_some() {
             return;
         }
-        let bounds =
-            old.as_ref().and_then(bounds_of).unwrap_or_else(|| self.settings.load().normal_bounds);
+        // オーバーレイを片手に切り取っていたら、両手のときの位置と大きさで引き継ぐ
+        // (通常ウィンドウはいつも両手。実際の幅のまま渡すと、行き来するたびに狭くなる)
+        let crop = self.lock().crop;
+        let bounds = old
+            .as_ref()
+            .and_then(bounds_of)
+            .map(|b| {
+                if crop.0 == OverlayCrop::NONE {
+                    b
+                } else {
+                    recrop_bounds(b, crop, OverlayCrop::NONE, &work_areas(&self.app)).0
+                }
+            })
+            .unwrap_or_else(|| self.settings.load().normal_bounds);
         let mut saved = patch("mode", json!(next));
         saved.insert(bounds_key(next).into(), json!(bounds));
         self.settings.save(saved);
@@ -191,7 +208,10 @@ impl WindowManager {
             }
             let window = manager.create(next, bounds, old);
             if window.is_some() {
-                manager.lock().window = window;
+                let mut state = manager.lock();
+                state.window = window;
+                // 新しいウィンドウは両手の幅で作った。片手にするかは、その画面が改めて送ってくる
+                state.crop = (OverlayCrop::NONE, CropAnchor::Left);
             }
         });
     }
@@ -295,6 +315,49 @@ impl WindowManager {
             .expect("overlay-cursorのスレッドを作れなかった");
     }
 
+    /// オーバーレイの図を片手に切り取った割合を受け取り、キーの大きさが変わらないよう幅を変える(画面から)。
+    /// 送ってきたのがいまのウィンドウでなければ何もしない(モードの切り替え中は古い画面も生きていて、
+    /// 図が消えるときに比を送ってくることがある)。
+    pub fn set_overlay_crop(&self, from: &str, next: OverlayCrop) {
+        let next = next.sanitized();
+        let (window, old) = {
+            let state = self.lock();
+            if state.current_mode != WindowMode::Overlay {
+                return;
+            }
+            let Some(window) = state.window.clone().filter(|w| w.label() == from) else { return };
+            if state.crop.0 == next {
+                return;
+            }
+            (window, state.crop)
+        };
+        let Some(actual) = bounds_of(&window) else { return };
+        let (target, anchor) = recrop_bounds(actual, old, next, &work_areas(&self.app));
+        // 先に覚えてから動かす。動かしたときのMoved / Resizedは、新しい切り取り方で両手のときの
+        // 位置と大きさに直して保存する
+        {
+            let mut state = self.lock();
+            if state.window.as_ref().map(|w| w.label()) != Some(from) {
+                return;
+            }
+            state.crop = (next, anchor);
+        }
+        // 狭めるときは先に下限を下げる(下げないと、OSが前の下限で止める)
+        let _ =
+            window.set_min_size(Some(LogicalSize::new(cropped_min_width(next), MIN_WINDOW_HEIGHT)));
+        let _ =
+            window.set_size(LogicalSize::new(f64::from(target.width), f64::from(target.height)));
+        let _ = window.set_position(LogicalPosition::new(f64::from(target.x), f64::from(target.y)));
+    }
+
+    /// このウィンドウの切り取り方。いまのウィンドウでなければNone(差し替えの途中の古いオーバーレイの
+    /// 位置と大きさで、保存したものを上書きしないように)。ロックはすぐ離す。
+    fn crop_of(&self, label: &str) -> Option<(OverlayCrop, CropAnchor)> {
+        let state = self.lock();
+        let current = state.window.as_ref().is_some_and(|w| w.label() == label);
+        current.then_some(state.crop)
+    }
+
     /// ウィンドウを相対移動する(論理ピクセル)。オーバーレイの移動つまみから使う。
     /// オーバーレイを画面の四隅や次のモニターへ寄せる(settings.rsのsnap_bounds)。
     /// 動かした位置は、ふだんの移動と同じくWindowEvent::Movedで保存される。
@@ -328,8 +391,10 @@ impl WindowManager {
             return;
         };
         let size = size.to_logical::<f64>(scale);
+        // 片手に切り取っているあいだは下限も切り取った幅(両手に戻したときに下限を割らないように)
+        let min_width = cropped_min_width(self.lock().crop.0);
         let _ = window.set_size(LogicalSize::new(
-            (size.width + dw).round().max(MIN_WINDOW_WIDTH),
+            (size.width + dw).round().max(min_width),
             (size.height + dh).round().max(MIN_WINDOW_HEIGHT),
         ));
     }
@@ -410,11 +475,20 @@ impl WindowManager {
         // このウィンドウ自身のモードの項目に保存する
         let settings = Arc::clone(&self.settings);
         let hid = Arc::clone(&self.hid);
+        let manager = Arc::clone(self);
         let this = window.clone();
         window.on_window_event(move |event| match event {
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                if let Some(bounds) = bounds_of(&this) {
-                    settings.save(patch(bounds_key(mode), json!(bounds)));
+                // オーバーレイは、片手に切り取っていても両手のときの位置と大きさで保存する
+                // (次に開くときも、通常ウィンドウへ引き継ぐときも両手の幅で出すため)。
+                // いまのウィンドウでないもの(差し替えの途中の古いオーバーレイ)は保存しない
+                let crop = match mode {
+                    WindowMode::Overlay => manager.crop_of(this.label()),
+                    WindowMode::Normal => Some((OverlayCrop::NONE, CropAnchor::Left)),
+                };
+                if let (Some((crop, anchor)), Some(bounds)) = (crop, bounds_of(&this)) {
+                    settings
+                        .save(patch(bounds_key(mode), json!(uncrop_bounds(bounds, crop, anchor))));
                 }
             }
             WindowEvent::Destroyed => hid.close_owned_by(this.label()),

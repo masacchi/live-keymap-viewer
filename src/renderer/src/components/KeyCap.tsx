@@ -16,6 +16,13 @@ import { clsx } from 'clsx'
 import { type JSX, memo } from 'react'
 import type { KeyLabel } from '../keycodes/labels'
 import type { PhysicalKey } from '../layout/geometry'
+import {
+  capTextWidth,
+  KEY_GAP,
+  KEY_SKIRT,
+  KNOB_LABEL_OFFSET,
+  placeKnobLabel
+} from '../layout/knobLabel'
 import { layerColor } from '../lib/theme'
 import { joinWords, messages } from '../messages'
 
@@ -57,34 +64,19 @@ export interface KeyCapProps {
   onKeyClick?: (row: number, col: number) => void
 }
 
-const GAP = 0.08
 /** ヒートマップで、いちばんよく押すキーに混ぜる黄色の割合(%)。 */
 const HEAT_MAX_PERCENT = 50
 
-/** キーの厚みとして下に覗かせる縁(px)。押したときの沈み(styles.cssの.key-body)より少し深く。 */
-const SKIRT = 3
 const BAND_HEIGHT = 17
 /**
  * 色帯をキーの縁から内側へ寄せる幅(px)。外枠いっぱいに描くと帯がキーからはみ出しそうに
  * 見えるので、少し寄せてキーキャップの中のラベルに見せる
  */
 const BAND_INSET = 2
-/** ノブの割り当ての文字の縦中心を、キーの縁(下は厚みの縁)からどれだけ離すか(px)。 */
-const KNOB_LABEL_OFFSET = 11
 /** 円いキーで文字を置ける幅の割合。四隅が無いぶん狭い。 */
 const KNOB_TEXT_ROOM = 0.78
-/** ノブの割り当ての文字の大きさ(px)。styles.cssの.encoder-labelと揃える。 */
-const KNOB_FONT = 13
 /** 色帯の文字の大きさ(px)。styles.cssの.band-textと揃える。 */
 const BAND_FONT = 11
-
-/** おおよその文字幅。全角は字の大きさ、半角はその6割として数える。 */
-function textWidth(text: string, fontSize: number): number {
-  let width = 0
-  for (const ch of text)
-    width += /[\u2190-\u21ff\u3000-\u9fff\uff00-\uffef]/.test(ch) ? fontSize : fontSize * 0.6
-  return width
-}
 
 /**
  * 長押しの色帯の文字。行き先のレイヤーだけを書く(「L2記号」→「記号」→「L2」の順に、入るもの)。
@@ -95,7 +87,7 @@ function textWidth(text: string, fontSize: number): number {
  */
 function bandText(layer: number, name: string | undefined, width: number): string {
   for (const text of name ? [joinWords(`L${layer}`, name), name] : []) {
-    if (textWidth(text, BAND_FONT) <= width - 6) return text
+    if (capTextWidth(text, BAND_FONT) <= width - 6) return text
   }
   return `L${layer}`
 }
@@ -125,7 +117,7 @@ function splitInTwo(text: string): [string, string] | null {
   let best: [string, string] | null = null
   for (let i = 1; i < words.length; i++) {
     const pair: [string, string] = [words.slice(0, i).join(' '), words.slice(i).join(' ')]
-    const longest = (p: [string, string]) => Math.max(textWidth(p[0], 1), textWidth(p[1], 1))
+    const longest = (p: [string, string]) => Math.max(capTextWidth(p[0], 1), capTextWidth(p[1], 1))
     if (best === null || longest(pair) < longest(best)) best = pair
   }
   return best
@@ -145,10 +137,11 @@ interface FittedText {
 function fitMain(text: string, width: number, maxFont = Number.POSITIVE_INFINITY): FittedText {
   const room = width - TEXT_PADDING
   const preferred = Math.min(maxFont, mainFontSize(text))
-  if (textWidth(text, preferred) <= room) return { lines: [text], fontSize: preferred, fits: true }
+  if (capTextWidth(text, preferred) <= room)
+    return { lines: [text], fontSize: preferred, fits: true }
 
   const lines = splitInTwo(text) ?? [text]
-  const widest = (size: number) => Math.max(...lines.map((line) => textWidth(line, size)))
+  const widest = (size: number) => Math.max(...lines.map((line) => capTextWidth(line, size)))
   let fontSize = lines.length === 2 ? Math.min(preferred, TWO_LINE_FONT) : preferred
   while (fontSize > MIN_FONT && widest(fontSize) > room) fontSize--
   return { lines, fontSize, fits: widest(fontSize) <= room }
@@ -158,7 +151,7 @@ function fitMain(text: string, width: number, maxFont = Number.POSITIVE_INFINITY
 function subFontSize(text: string, width: number): number {
   const room = width - TEXT_PADDING
   let size = SUB_FONT
-  while (size > MIN_FONT - 1 && textWidth(text, size) > room) size--
+  while (size > MIN_FONT - 1 && capTextWidth(text, size) > room) size--
   return size
 }
 
@@ -168,7 +161,7 @@ function subFontSize(text: string, width: number): number {
  */
 function holdingSub(keyName: string, width: number): string {
   const full = messages.keyCap.holdingKey(keyName)
-  return textWidth(full, SUB_FONT) <= width - TEXT_PADDING ? full : messages.keyCap.holding
+  return capTextWidth(full, SUB_FONT) <= width - TEXT_PADDING ? full : messages.keyCap.holding
 }
 
 /** 複数行の文字を、中心のyに揃えて縦に並べる。1行ならtspanを使わない。 */
@@ -207,10 +200,10 @@ function KeyCapView({
 }: KeyCapProps): JSX.Element {
   // 描き直すときにしか作られないので、キーごとに作ってよい
   const onClick = onKeyClick ? () => onKeyClick(physical.row, physical.col) : undefined
-  const x = (physical.x + GAP / 2) * unit
-  const y = (physical.y + GAP / 2) * unit
-  const width = (physical.width - GAP) * unit
-  const height = (physical.height - GAP) * unit
+  const x = (physical.x + KEY_GAP / 2) * unit
+  const y = (physical.y + KEY_GAP / 2) * unit
+  const width = (physical.width - KEY_GAP) * unit
+  const height = (physical.height - KEY_GAP) * unit
   const cx = x + width / 2
   const cy = y + height / 2
 
@@ -266,12 +259,12 @@ function KeyCapView({
   const radius = knob ? Math.min(width, height) / 2 : 7
   // ノブの割り当ての文字は、キーの幅に収まればキーの真上・真下に中央揃えで置く
   // (キーどうしの隙間のぶんまでは、はみ出してよい)。収まらなければ図の中央の側へ伸ばす。
-  // 外側は隣のキーとぶつかりやすい(Cornixの右手のホイールの割り当ては、外側に伸ばすと隣のH・Nにかかる)
+  // 外側は隣のキーとぶつかりやすい(Cornixの右手のホイールの割り当ては、外側に伸ばすと隣のH・Nにかかる)。
+  // 置き方は片手の図の範囲の計算と共用する(layout/knobLabel.ts)
   const knobLabel = (text: string): { x: number; style: React.CSSProperties } => {
-    if (!knob || textWidth(text, KNOB_FONT) <= width + GAP * unit) return { x: cx, style: {} }
-    return knob.inward === 'left'
-      ? { x: x + width, style: { textAnchor: 'end' } }
-      : { x, style: { textAnchor: 'start' } }
+    if (!knob) return { x: cx, style: {} }
+    const placed = placeKnobLabel(text, x, width, knob.inward, unit)
+    return { x: placed.x, style: placed.anchor === 'middle' ? {} : { textAnchor: placed.anchor } }
   }
   const hasSub = Boolean(label.sub) && !showBand
   const hasShift = Boolean(shiftText)
@@ -308,7 +301,7 @@ function KeyCapView({
       {...interactive}
     >
       {/* キーの厚み(下の縁)。押すと本体が沈んで隠れる */}
-      <rect className="skirt" x={x} y={y + SKIRT} width={width} height={height} rx={radius} />
+      <rect className="skirt" x={x} y={y + KEY_SKIRT} width={width} height={height} rx={radius} />
 
       {/*
        * 本体。押したときに沈めるのはこの中だけ。外側のgには回転(transform属性)があり、
@@ -379,7 +372,7 @@ function KeyCapView({
           </text>
           <text
             className="encoder-label"
-            y={y + height + SKIRT + KNOB_LABEL_OFFSET}
+            y={y + height + KEY_SKIRT + KNOB_LABEL_OFFSET}
             {...knobLabel(knob.ccw)}
           >
             {knob.ccw}

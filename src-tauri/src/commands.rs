@@ -21,8 +21,8 @@ use crate::hid::{HidBridge, HidDeviceInfo};
 use crate::logfile;
 use crate::pdf;
 use crate::settings::{
-    GrantedDevice, MAX_LAYERS, Settings, SettingsStore, SnapTarget, WindowMode, is_granted,
-    is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_name,
+    GrantedDevice, MAX_LAYERS, OverlayCrop, Settings, SettingsStore, SnapTarget, WindowMode,
+    is_granted, is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_name,
 };
 use crate::shortcut;
 use crate::updater::{self, UpdateStatus};
@@ -179,6 +179,17 @@ pub fn window_move_by(dx: f64, dy: f64, windows: State<'_, Arc<WindowManager>>) 
 #[tauri::command]
 pub fn window_snap(target: SnapTarget, windows: State<'_, Arc<WindowManager>>) {
     windows.snap(target);
+}
+
+/// オーバーレイの図を片手に切り取った割合に合わせて、ウィンドウの幅を変える(高さは変えない)。
+/// 値の範囲はOverlayCrop::sanitizedで確かめる。送ってきたのがいまのウィンドウでなければ何もしない。
+#[tauri::command]
+pub fn window_set_overlay_crop(
+    window: WebviewWindow,
+    crop: OverlayCrop,
+    windows: State<'_, Arc<WindowManager>>,
+) {
+    windows.set_overlay_crop(window.label(), crop);
 }
 
 #[tauri::command]

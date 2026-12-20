@@ -15,6 +15,9 @@
  */
 import type { Bounds } from './geometry'
 
+/** 図の周りの余白(1u単位)。片手の図の幅の比(layout/oneHand.ts)も同じ値で数える。 */
+export const VIEW_PAD = 0.2
+
 /** 帯の高さ(1u単位)。上の文字・丸・下の文字が収まり、キーの下の縁とくっつかない高さ。 */
 export const ENCODER_STRIP_HEIGHT = 1.4
 
@@ -112,7 +115,7 @@ export function viewBoxFor(
   keyBounds: Bounds,
   strip: EncoderStrip | null,
   unit: number,
-  pad = 0.2
+  pad = VIEW_PAD
 ): string {
   const minX = Math.min(keyBounds.minX, strip ? strip.minX / unit : Infinity)
   const maxX = Math.max(keyBounds.maxX, strip ? strip.maxX / unit : -Infinity)

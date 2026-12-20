@@ -31,6 +31,7 @@ import { usePreview } from './hooks/usePreview'
 import { useSettings } from './hooks/useSettings'
 import { useVialKeyboard } from './hooks/useVialKeyboard'
 import { MOD_SHIFT } from './keycodes/decode'
+import { effectiveOverlayHand, findHandSplit } from './layout/oneHand'
 import { cn } from './lib/cn'
 import { heatLevels, totalPresses } from './lib/heatmap'
 import { buildPdfExport } from './lib/keymapExport'
@@ -44,6 +45,14 @@ type WindowMode = 'normal' | 'overlay'
  * ほかでは欄を出さない / 押せなくする。Windows 10でも欄は出るが、効かないだけ。
  */
 const BLUR_SUPPORTED = navigator.userAgent.includes('Windows')
+
+/**
+ * オーバーレイで、図(SVG)の左右にある幅の変わらない部分(論理px)。mainのpx-2(8px×2)、
+ * KeyboardFrameのborder-4(4px×2)とp-1.5(6px×2)。片手にしたときに、ウィンドウの幅のうち図の部分だけを
+ * 縮めるのに使う(src-tauri/src/settings.rsのcrop_bounds)。クラスを変えたらここも直す
+ * (ずれると、片手にしたときにキーの大きさが少し変わる)。
+ */
+const OVERLAY_CHROME_X = 36
 
 /** 書き出した・書き出せなかったの知らせを出しておく時間(ms)。 */
 const NOTICE_MS = 8000
@@ -109,6 +118,23 @@ export default function App(): JSX.Element {
   // アンロック中は押下が読めず、レイヤーも切り替わらないので、レイヤーまわりの表示は出さない
   const live = ready && keyboard.status !== 'unlocking'
   const overlay = windowMode === 'overlay'
+
+  // 左右に分かれたキーボードか(選択肢を出すか)。境目は物理配置から求める(layout/oneHand.ts)
+  const handSplit = useMemo(() => (geometry ? findHandSplit(geometry.keys) : null), [geometry])
+  // 実際に片手で描く側。押下を読んでいないあいだ(アンロック中など)は両手に戻す
+  const hand = effectiveOverlayHand({
+    setting: settings.overlayHand,
+    overlay,
+    split: handSplit !== null,
+    status: keyboard.status
+  })
+  // 図の幅のうち出している側の割合(KeyboardViewが決める)。Rustがウィンドウの幅を合わせる。
+  // 図が出ていないあいだ(未接続・読み込み中)は前の値のまま残し、ウィンドウの幅も変えない
+  // (切れて読み直すたびに幅が跳ねないように)
+  const [widthRatio, setWidthRatio] = useState(1)
+  useEffect(() => {
+    if (overlay) window.api?.setOverlayCrop({ ratio: widthRatio, chrome: OVERLAY_CHROME_X })
+  }, [overlay, widthRatio])
 
   const guide = useKeymapGuide(snapshot, settings.labelMode)
   const preview = usePreview({ layers, layerCount: snapshot?.layers ?? 0, overlay })
@@ -243,6 +269,7 @@ export default function App(): JSX.Element {
             settings={settings}
             onChange={updateSettings}
             blurSupported={BLUR_SUPPORTED}
+            hand={handSplit ? settings.overlayHand : undefined}
             stalled={keyboard.stalled}
             onReload={() => void keyboard.reload()}
             canReload={keyboard.status === 'ready'}
@@ -295,6 +322,7 @@ export default function App(): JSX.Element {
                 onChange={updateSettings}
                 onForgetDevice={canSave ? forgetDevice : undefined}
                 blurSupported={BLUR_SUPPORTED}
+                hand={handSplit ? settings.overlayHand : undefined}
                 appInfo={appInfo}
                 update={appInfo ? appUpdate.update : undefined}
                 onCheckUpdate={appUpdate.check}
@@ -402,6 +430,8 @@ export default function App(): JSX.Element {
                 highlightKeys={triggerKeys}
                 flashKeys={flashKeys}
                 heat={heat}
+                hand={hand}
+                onWidthRatio={overlay ? setWidthRatio : undefined}
               />
             </KeyboardFrame>
           ) : keyboard.status === 'connecting' || keyboard.status === 'loading' ? (

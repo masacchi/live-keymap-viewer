@@ -64,6 +64,7 @@ fn main() {
             commands::window_move_by,
             commands::window_resize_by,
             commands::window_snap,
+            commands::window_set_overlay_crop,
             commands::hid_released,
             commands::hid_devices,
             commands::hid_remember,

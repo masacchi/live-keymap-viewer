@@ -37,7 +37,7 @@ pub const MAX_LAYERS: usize = 32;
 pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
 
 /// 画面から変えてよい項目。ウィンドウの位置・モード・許可したデバイス・レイヤー名は専用の手順で書く。
-const RENDERER_SETTINGS_KEYS: [&str; 9] = [
+const RENDERER_SETTINGS_KEYS: [&str; 10] = [
     "labelMode",
     "tappingTerm",
     "toggleShortcut",
@@ -46,6 +46,7 @@ const RENDERER_SETTINGS_KEYS: [&str; 9] = [
     "overlayAutoFade",
     "overlayFadedOpacity",
     "overlayBlur",
+    "overlayHand",
     "showLayerTriggers",
 ];
 
@@ -77,6 +78,144 @@ pub struct Bounds {
 
 pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
 
+/// オーバーレイで出す手(画面から変える。src/shared/settings.tsのOverlayHand)。
+/// 左右に分かれたキーボードのときだけ効く。片手にするかは画面が決め、幅はOverlayCropで届く。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverlayHand {
+    Both,
+    Left,
+    Right,
+}
+
+/// オーバーレイの図を片手に切り取ったときの、ウィンドウの幅の決め方(画面から送られる。
+/// src/shared/ipc.tsのOverlayCrop)。ウィンドウの幅のうち図の部分だけをratio倍にすると、
+/// SVGの倍率が変わらず、キーの大きさが保たれる。
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+pub struct OverlayCrop {
+    /// 図の幅のうち、出している側の割合(0より大きく1以下)。両手なら1。
+    pub ratio: f64,
+    /// 図の左右にある、幅の変わらない部分(余白と枠。論理px)。
+    pub chrome: f64,
+}
+
+/// 片手に切り取ったときに動かさない端。両手のときのウィンドウが作業領域の左右どちらに近いかで決める
+/// (nearer_edge)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CropAnchor {
+    Left,
+    Right,
+}
+
+/// 片手の図の割合の下限。これより小さい値は丸める。
+const CROP_RATIO_MIN: f64 = 0.1;
+/// 図のまわりの、幅の変わらない部分の上限(論理px)。
+const CROP_CHROME_MAX: f64 = 200.0;
+
+impl OverlayCrop {
+    /// 切り取らない(両手)。ウィンドウを作り直したときもこれから始める。
+    pub const NONE: OverlayCrop = OverlayCrop { ratio: 1.0, chrome: 0.0 };
+
+    /// 画面から来た値を使える範囲にする。1以上(切り取らない)と、数でない・0以下の値はNONE
+    /// (壊れた値で縮めない)。小さすぎる比と範囲外の余白は丸める。
+    pub fn sanitized(self) -> OverlayCrop {
+        if !self.ratio.is_finite()
+            || !self.chrome.is_finite()
+            || self.ratio <= 0.0
+            || self.ratio >= 1.0
+        {
+            return OverlayCrop::NONE;
+        }
+        OverlayCrop {
+            ratio: self.ratio.max(CROP_RATIO_MIN),
+            chrome: self.chrome.clamp(0.0, CROP_CHROME_MAX),
+        }
+    }
+}
+
+/// 両手で出すときのウィンドウ(base)を、片手に切り取ったときのウィンドウにする。
+/// 幅は図の部分(base.width - chrome)だけをratio倍にし、動かさない端はanchor。高さと縦の位置は変えない。
+pub fn crop_bounds(base: Bounds, crop: OverlayCrop, anchor: CropAnchor) -> Bounds {
+    if crop == OverlayCrop::NONE {
+        return base;
+    }
+    let chrome = crop.chrome.min(f64::from(base.width));
+    let width = (chrome + (f64::from(base.width) - chrome) * crop.ratio).round() as i32;
+    let x = match anchor {
+        CropAnchor::Left => base.x,
+        CropAnchor::Right => base.x + base.width - width,
+    };
+    Bounds { x, width, ..base }
+}
+
+/// crop_boundsの逆。切り取ったいまのウィンドウから、両手で出すときのウィンドウを出す。
+/// overlayBoundsにはこちらを保存する(次に開くとき・通常ウィンドウへ引き継ぐときは両手の幅で出すため)。
+pub fn uncrop_bounds(actual: Bounds, crop: OverlayCrop, anchor: CropAnchor) -> Bounds {
+    if crop == OverlayCrop::NONE {
+        return actual;
+    }
+    let chrome = crop.chrome.min(f64::from(actual.width));
+    let width = (chrome + (f64::from(actual.width) - chrome) / crop.ratio).round() as i32;
+    let x = match anchor {
+        CropAnchor::Left => actual.x,
+        CropAnchor::Right => actual.x + actual.width - width,
+    };
+    Bounds { x, width, ..actual }
+}
+
+/// 片手に切り取っているときの、ウィンドウの幅の下限。両手のときの下限(MIN_WINDOW_WIDTH)を切り取った幅。
+/// 420pxのままだと、片手でウィンドウが広がってキーが大きくなる。切り取った幅にしておけば、
+/// 両手に戻したときに420pxを割ることも無い。
+pub fn cropped_min_width(crop: OverlayCrop) -> f64 {
+    let base =
+        Bounds { x: 0, y: 0, width: MIN_WINDOW_WIDTH as i32, height: MIN_WINDOW_HEIGHT as i32 };
+    f64::from(crop_bounds(base, crop, CropAnchor::Left).width)
+}
+
+/// ウィンドウの真ん中がある作業領域。どれにも無ければ主画面(先頭)。作業領域が無ければNone。
+pub fn work_area_of(bounds: Bounds, work_areas: &[Bounds]) -> Option<Bounds> {
+    let (cx, cy) = (bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    work_areas
+        .iter()
+        .find(|a| cx >= a.x && cx < a.x + a.width && cy >= a.y && cy < a.y + a.height)
+        .or(work_areas.first())
+        .copied()
+}
+
+/// 作業領域の左右どちらの端に近いか(同じなら左)。片手に切り取るときは近い方の端を動かさない。
+/// オーバーレイは画面の隅に寄せて使うことが多く、出す側の端を固定すると隅から離れてしまうため。
+pub fn nearer_edge(bounds: Bounds, area: Bounds) -> CropAnchor {
+    let left = bounds.x - area.x;
+    let right = (area.x + area.width) - (bounds.x + bounds.width);
+    if right < left { CropAnchor::Right } else { CropAnchor::Left }
+}
+
+/// 作業領域から横にはみ出していれば、はみ出さないところまでずらす。幅と縦は変えない。
+/// 作業領域より広ければ左端をそろえる(snap_boundsと同じ)。
+pub fn fit_horizontally(bounds: Bounds, area: Bounds) -> Bounds {
+    let max_x = area.x + area.width - bounds.width;
+    let x = if max_x < area.x { area.x } else { bounds.x.clamp(area.x, max_x) };
+    Bounds { x, ..bounds }
+}
+
+/// 切り取り方を変えたときの、新しいウィンドウの位置と大きさと、動かさない端。
+///
+/// いまのウィンドウ(`old`で切り取った状態)から両手のときのものを出し、`next`で切り直す。
+/// 片手の幅から掛け直すと、左手 → 右手のように続けて変えたときに狭くなっていくので、いつも両手から出す。
+/// 動かさない端は両手のときの位置から決め直し、はみ出せばいまの作業領域の中へ横にずらす。
+pub fn recrop_bounds(
+    actual: Bounds,
+    old: (OverlayCrop, CropAnchor),
+    next: OverlayCrop,
+    work_areas: &[Bounds],
+) -> (Bounds, CropAnchor) {
+    let base = uncrop_bounds(actual, old.0, old.1);
+    let area = work_area_of(actual, work_areas);
+    let anchor = area.map_or(CropAnchor::Left, |area| nearer_edge(base, area));
+    let target = crop_bounds(base, next, anchor);
+    (area.map_or(target, |area| fit_horizontally(target, area)), anchor)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GrantedDevice {
@@ -98,6 +237,8 @@ pub struct Settings {
     pub overlay_auto_fade: bool,
     pub overlay_faded_opacity: f64,
     pub overlay_blur: bool,
+    /// オーバーレイで出す手(左右に分かれたキーボードのときだけ効く。src/shared/settings.tsのOverlayHand)。
+    pub overlay_hand: OverlayHand,
     pub show_layer_triggers: bool,
     pub tapping_term: i64,
     /// 通常ウィンドウとオーバーレイを切り替えるショートカット(`Ctrl+Alt+K`の形。shortcut.rs)。
@@ -235,6 +376,11 @@ pub fn sanitize(raw: &Value) -> Settings {
         overlay_auto_fade: value.get("overlayAutoFade") != Some(&Value::Bool(false)),
         overlay_faded_opacity: clamp_faded_opacity(value.get("overlayFadedOpacity")),
         overlay_blur: value.get("overlayBlur") == Some(&Value::Bool(true)),
+        overlay_hand: match value.get("overlayHand").and_then(Value::as_str) {
+            Some("left") => OverlayHand::Left,
+            Some("right") => OverlayHand::Right,
+            _ => OverlayHand::Both,
+        },
         show_layer_triggers: value.get("showLayerTriggers") == Some(&Value::Bool(true)),
         tapping_term: clamp_tapping_term(value.get("tappingTerm")),
         toggle_shortcut: sanitize_shortcut(value.get("toggleShortcut")),
@@ -530,6 +676,7 @@ mod tests {
             "overlayAutoFade": false,
             "overlayFadedOpacity": 0.3,
             "overlayBlur": true,
+            "overlayHand": "left",
             "showLayerTriggers": true,
             "tappingTerm": 250,
             "toggleShortcut": "Ctrl+Shift+F9",
@@ -540,6 +687,183 @@ mod tests {
         let settings = sanitize(&raw);
         // 書き出したものを読み直しても同じになる(ファイルの往復で値が変わらない)
         assert_eq!(serde_json::to_value(&settings).unwrap(), raw);
+    }
+
+    #[test]
+    fn 片手の表示は_left_rightのほかは両手() {
+        let hand = |value: Value| sanitize(&json!({ "overlayHand": value })).overlay_hand;
+        assert_eq!(Settings::default().overlay_hand, OverlayHand::Both);
+        assert_eq!(hand(json!("left")), OverlayHand::Left);
+        assert_eq!(hand(json!("right")), OverlayHand::Right);
+        assert_eq!(hand(json!("both")), OverlayHand::Both);
+        // 知らない値・型が違うものは両手に戻す
+        assert_eq!(hand(json!("LEFT")), OverlayHand::Both);
+        assert_eq!(hand(json!(1)), OverlayHand::Both);
+    }
+
+    #[test]
+    fn 画面から片手の表示を変えられる() {
+        let patch = pick_renderer_patch(&json!({ "overlayHand": "right", "overlayBounds": {} }));
+        assert_eq!(Value::Object(patch), json!({ "overlayHand": "right" }));
+    }
+
+    /// 図の部分を半分にし、まわりの36px(余白と枠)はそのまま。
+    const CROP: OverlayCrop = OverlayCrop { ratio: 0.5, chrome: 36.0 };
+
+    #[test]
+    fn 片手に切り取ると_図の部分だけが縮み_高さと縦の位置は変わらない() {
+        let base = Bounds { x: 100, y: 200, width: 1036, height: 300 };
+        // 1036 - 36 = 1000の図の部分だけを半分にする
+        assert_eq!(
+            crop_bounds(base, CROP, CropAnchor::Left),
+            Bounds { x: 100, y: 200, width: 536, height: 300 }
+        );
+        // 右端を動かさないときは、左端が右へ寄る
+        assert_eq!(
+            crop_bounds(base, CROP, CropAnchor::Right),
+            Bounds { x: 600, y: 200, width: 536, height: 300 }
+        );
+        // 両手(NONE)なら何も変えない
+        assert_eq!(crop_bounds(base, OverlayCrop::NONE, CropAnchor::Right), base);
+    }
+
+    #[test]
+    fn 切り取ったウィンドウから_両手のときの位置と大きさに戻せる() {
+        let base = Bounds { x: 100, y: 200, width: 1036, height: 300 };
+        for anchor in [CropAnchor::Left, CropAnchor::Right] {
+            let cropped = crop_bounds(base, CROP, anchor);
+            assert_eq!(uncrop_bounds(cropped, CROP, anchor), base);
+        }
+        assert_eq!(uncrop_bounds(base, OverlayCrop::NONE, CropAnchor::Left), base);
+    }
+
+    #[test]
+    fn 割り切れない比でも_切り替えるたびに幅がずれていかない() {
+        // 丸めの誤差で、両手 → 片手 → 両手のたびに1pxずつ変わると、使ううちに大きさが変わってしまう
+        let crop = OverlayCrop { ratio: 0.4966, chrome: 36.0 };
+        let base = Bounds { x: 0, y: 0, width: 1181, height: 300 };
+        let cropped = crop_bounds(base, crop, CropAnchor::Right);
+        let back = uncrop_bounds(cropped, crop, CropAnchor::Right);
+        assert!((back.width - base.width).abs() <= 1);
+        // 一度戻したあとは、何度切り替えても同じ位置と大きさに落ち着く
+        assert_eq!(crop_bounds(back, crop, CropAnchor::Right), cropped);
+        assert_eq!(
+            uncrop_bounds(crop_bounds(back, crop, CropAnchor::Right), crop, CropAnchor::Right),
+            back
+        );
+    }
+
+    #[test]
+    fn 片手のときの幅の下限は_両手のときの下限を切り取った幅() {
+        assert_eq!(cropped_min_width(OverlayCrop::NONE), MIN_WINDOW_WIDTH);
+        // 36 + (420 - 36) * 0.5 = 228
+        assert_eq!(cropped_min_width(CROP), 228.0);
+    }
+
+    #[test]
+    fn 画面から来た切り取り方は_使える範囲にする() {
+        let crop = |ratio: f64, chrome: f64| OverlayCrop { ratio, chrome }.sanitized();
+        assert_eq!(crop(0.5, 36.0), CROP);
+        // 1以上(切り取らない)と壊れた値は両手
+        assert_eq!(crop(1.0, 36.0), OverlayCrop::NONE);
+        assert_eq!(crop(1.5, 36.0), OverlayCrop::NONE);
+        assert_eq!(crop(0.0, 36.0), OverlayCrop::NONE);
+        assert_eq!(crop(-0.5, 36.0), OverlayCrop::NONE);
+        assert_eq!(crop(f64::NAN, 36.0), OverlayCrop::NONE);
+        assert_eq!(crop(0.5, f64::INFINITY), OverlayCrop::NONE);
+        // 小さすぎる比と、範囲外の余白は丸める
+        assert_eq!(crop(0.01, 36.0).ratio, 0.1);
+        assert_eq!(crop(0.5, -5.0).chrome, 0.0);
+        assert_eq!(crop(0.5, 1000.0).chrome, 200.0);
+    }
+
+    #[test]
+    fn 作業領域の左右で_近い方の端を動かさない() {
+        let area = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        let right = Bounds { x: 1920 - 600 - 12, y: 700, width: 600, height: 300 };
+        assert_eq!(nearer_edge(right, area), CropAnchor::Right);
+        let left = Bounds { x: 12, y: 700, width: 600, height: 300 };
+        assert_eq!(nearer_edge(left, area), CropAnchor::Left);
+        // 真ん中なら左
+        let middle = Bounds { x: 660, y: 0, width: 600, height: 300 };
+        assert_eq!(nearer_edge(middle, area), CropAnchor::Left);
+    }
+
+    #[test]
+    fn 横にはみ出したら_はみ出さないところまでずらす() {
+        let area = Bounds { x: 1920, y: 0, width: 1280, height: 1000 };
+        let off_left = Bounds { x: 1800, y: 50, width: 600, height: 300 };
+        assert_eq!(fit_horizontally(off_left, area), Bounds { x: 1920, ..off_left });
+        let off_right = Bounds { x: 2900, y: 50, width: 600, height: 300 };
+        assert_eq!(fit_horizontally(off_right, area), Bounds { x: 1920 + 1280 - 600, ..off_right });
+        let inside = Bounds { x: 2000, y: 50, width: 600, height: 300 };
+        assert_eq!(fit_horizontally(inside, area), inside);
+        // 作業領域より広ければ左端をそろえる(snap_boundsと同じ)
+        let wide = Bounds { x: 1500, y: 50, width: 2000, height: 300 };
+        assert_eq!(fit_horizontally(wide, area), Bounds { x: 1920, ..wide });
+    }
+
+    #[test]
+    fn ウィンドウの真ん中がある作業領域を選び_無ければ主画面() {
+        let primary = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        let second = Bounds { x: 1920, y: 0, width: 1280, height: 1000 };
+        let on_second = Bounds { x: 2000, y: 100, width: 600, height: 300 };
+        assert_eq!(work_area_of(on_second, &[primary, second]), Some(second));
+        let nowhere = Bounds { x: 5000, y: 100, width: 600, height: 300 };
+        assert_eq!(work_area_of(nowhere, &[primary, second]), Some(primary));
+        assert_eq!(work_area_of(on_second, &[]), None);
+    }
+
+    #[test]
+    fn 右下に寄せたまま片手にすると右端が動かず_両手に戻すと元の位置と大きさになる() {
+        let area = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        let both = Bounds { x: 1920 - 1036 - 12, y: 1040 - 300 - 12, width: 1036, height: 300 };
+        let (one, anchor) =
+            recrop_bounds(both, (OverlayCrop::NONE, CropAnchor::Left), CROP, &[area]);
+        assert_eq!(anchor, CropAnchor::Right);
+        assert_eq!(one, Bounds { x: 1920 - 536 - 12, y: both.y, width: 536, height: 300 });
+        let (back, _) = recrop_bounds(one, (CROP, anchor), OverlayCrop::NONE, &[area]);
+        assert_eq!(back, both);
+    }
+
+    #[test]
+    fn 左上に寄せたまま片手にすると左端が動かない() {
+        let area = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        let both = Bounds { x: 12, y: 12, width: 1036, height: 300 };
+        let (one, anchor) =
+            recrop_bounds(both, (OverlayCrop::NONE, CropAnchor::Left), CROP, &[area]);
+        assert_eq!(anchor, CropAnchor::Left);
+        assert_eq!(one, Bounds { x: 12, y: 12, width: 536, height: 300 });
+    }
+
+    #[test]
+    fn 片手のまま反対の端へ動かしてから両手に戻すと_はみ出さないようにずらす() {
+        let area = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        // 右端を動かさない切り取り方のまま、画面の左端へ寄せた
+        let one = Bounds { x: 12, y: 12, width: 536, height: 300 };
+        let (back, _) = recrop_bounds(one, (CROP, CropAnchor::Right), OverlayCrop::NONE, &[area]);
+        // そのまま戻すとx = 12 + 536 - 1036 = -488で、左へはみ出す
+        assert_eq!(back, Bounds { x: 0, y: 12, width: 1036, height: 300 });
+    }
+
+    #[test]
+    fn 左手から右手へ直接切り替えても_両手のときの幅から出し直す() {
+        let area = Bounds { x: 0, y: 0, width: 1920, height: 1040 };
+        let both = Bounds { x: 12, y: 12, width: 1036, height: 300 };
+        let (left, anchor) =
+            recrop_bounds(both, (OverlayCrop::NONE, CropAnchor::Left), CROP, &[area]);
+        let wider = OverlayCrop { ratio: 0.6, chrome: 36.0 };
+        let (right, _) = recrop_bounds(left, (CROP, anchor), wider, &[area]);
+        // 36 + 1000 * 0.6 = 636(片手の幅に掛けると36 + 500 * 0.6 = 336になってしまう)
+        assert_eq!(right, Bounds { x: 12, y: 12, width: 636, height: 300 });
+    }
+
+    #[test]
+    fn 作業領域が分からなければ_左端を動かさずずらしもしない() {
+        let both = Bounds { x: 872, y: 728, width: 1036, height: 300 };
+        let (one, anchor) = recrop_bounds(both, (OverlayCrop::NONE, CropAnchor::Left), CROP, &[]);
+        assert_eq!(anchor, CropAnchor::Left);
+        assert_eq!(one, Bounds { x: 872, y: 728, width: 536, height: 300 });
     }
 
     #[test]

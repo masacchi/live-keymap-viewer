@@ -14,12 +14,14 @@ import type { SnapTarget } from '../../../shared/ipc'
 import {
   OVERLAY_FADED_OPACITY_MAX,
   OVERLAY_OPACITY_MIN,
+  type OverlayHand,
   type OverlaySettings,
   type SettingsPatch
 } from '../../../shared/settings'
 import { cn } from '../lib/cn'
 import { layerColor } from '../lib/theme'
 import { messages } from '../messages'
+import { HandPicker } from './HandPicker'
 import { Button } from './ui/Button'
 import { PercentSlider } from './ui/Slider'
 
@@ -32,6 +34,11 @@ export interface OverlayControlsProps {
   onChange: (patch: SettingsPatch) => void
   /** ぼかしが使えるか(Windowsのときだけ)。使えなければ欄を出さない。 */
   blurSupported: boolean
+  /**
+   * 表示する手。左右に分かれたキーボードを読み込んでいるときだけ渡す(渡さなければ選択を出さない)。
+   * 設定のように`settings`に入れないのは、「分かれたキーボードのときだけ渡す」を渡すかどうかで表すため。
+   */
+  hand?: OverlayHand
   /**
    * 応答が途切れているか。オーバーレイにはツールバーの状態の丸が無いので、ここで知らせる
    * (出さないと、図が止まったまま切断まで最大15秒、何も分からない)。
@@ -64,6 +71,7 @@ export function OverlayControls({
   settings,
   onChange,
   blurSupported,
+  hand,
   stalled = false,
   onReload,
   canReload = false,
@@ -222,6 +230,14 @@ export function OverlayControls({
               />
               {messages.overlay.blur}
             </label>
+          )}
+
+          {hand && (
+            <HandPicker
+              value={hand}
+              onChange={(overlayHand) => onChange({ overlayHand })}
+              title={messages.overlay.handHint}
+            />
           )}
 
           {/* 四隅と次のモニターへ。ドラッグで狙うより早い(矢印は寄せる向き) */}

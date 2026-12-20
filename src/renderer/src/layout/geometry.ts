@@ -174,7 +174,7 @@ export function buildGeometry(
 }
 
 /** 回転後の角をすべて含む外接矩形。空なら原点の一点。 */
-function boundsOf(items: ReadonlyArray<Parameters<typeof keyCorners>[0]>): Bounds {
+export function boundsOf(items: ReadonlyArray<Parameters<typeof keyCorners>[0]>): Bounds {
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity

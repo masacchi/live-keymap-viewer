@@ -4,7 +4,7 @@
  * - レイヤー名 … ツールバーのレイヤーをダブルクリックしても付けられる
  * - ツールバー … レイヤーの行き方を番号の横に並べるか(既定は出さない。ツールチップには出る)
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
- * - オーバーレイの濃さ・自動フェード・後ろのぼかし … オーバーレイに入らなくても変えられる
+ * - オーバーレイの濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
  * - 許可したキーボード … 自動で接続するキーボードの一覧と、忘れる操作
  * - このアプリ … 版・ログ・更新
  *
@@ -17,6 +17,7 @@ import {
   LAYER_NAME_MAX_LENGTH,
   OVERLAY_FADED_OPACITY_MAX,
   OVERLAY_OPACITY_MIN,
+  type OverlayHand,
   type OverlaySettings,
   type Settings,
   type SettingsPatch,
@@ -29,6 +30,7 @@ import { cn } from '../lib/cn'
 import { formatShortcut, isModifierCode, shortcutFromKeyboardEvent } from '../lib/shortcut'
 import { layerColor } from '../lib/theme'
 import { messages } from '../messages'
+import { HandPicker } from './HandPicker'
 import { Button } from './ui/Button'
 import { PercentSlider, Slider } from './ui/Slider'
 
@@ -72,6 +74,11 @@ export interface SettingsPanelProps {
   keyboardHoldMode?: HoldMode | null
   /** 許可したキーボードを忘れる。渡さなければ一覧だけ出す(保存できないとき)。 */
   onForgetDevice?: (vendorId: number, productId: number) => void
+  /**
+   * 表示する手。左右に分かれたキーボードを読み込んでいるときだけ渡す(渡さなければ選択を出さない)。
+   * 通常ウィンドウはいつも両手なので、変えても目の前の図は変わらない。
+   */
+  hand?: OverlayHand
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
   blurSupported: boolean
   /** どのビルドが動いているか。取れていなければ欄を出さない(ブラウザで開いたとき)。 */
@@ -218,6 +225,7 @@ export function SettingsPanel({
   heatmap = null,
   onForgetDevice,
   blurSupported,
+  hand,
   appInfo,
   update,
   onCheckUpdate,
@@ -399,6 +407,15 @@ export function SettingsPanel({
             </span>
           </span>
         </label>
+        {hand && (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs text-ink">
+              <span className="w-20 shrink-0">{messages.hand.label}</span>
+              <HandPicker value={hand} onChange={(overlayHand) => onChange({ overlayHand })} />
+            </div>
+            <p className="text-2xs text-muted">{messages.settings.overlayHandHint}</p>
+          </div>
+        )}
         <p className="text-2xs text-muted">{messages.settings.overlayPanelToo}</p>
       </Section>
 

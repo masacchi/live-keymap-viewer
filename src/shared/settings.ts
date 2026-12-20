@@ -7,6 +7,13 @@
 
 export type WindowMode = 'normal' | 'overlay'
 export type LabelMode = 'jis' | 'us'
+/**
+ * オーバーレイで出す手。左右に分かれたキーボードで、片側だけを出す(layout/oneHand.ts)。
+ * 通常ウィンドウはいつも両手。分かれていないキーボードでは効かない。
+ */
+export type OverlayHand = 'both' | 'left' | 'right'
+/** 選ぶ順(操作パネルと設定パネルのボタンの並び)。 */
+export const OVERLAY_HANDS = ['both', 'left', 'right'] as const satisfies ReadonlyArray<OverlayHand>
 
 export interface Bounds {
   x: number
@@ -38,6 +45,11 @@ export interface Settings {
    * ぼかしの強さはOSが決めるので、オン/オフだけ。薄くしているあいだは外す。
    */
   overlayBlur: boolean
+  /**
+   * オーバーレイで、左右に分かれたキーボードの片側だけを出すか。選んだ側の幅に合わせてウィンドウの幅を変え、
+   * キーの大きさは保つ。押下を読めていないあいだ(アンロック中など)は両手で出す。
+   */
+  overlayHand: OverlayHand
   /**
    * ツールバーのレイヤー一覧で、番号の横に行き方(「BS長押し」など)を出すか。
    * 既定では出さない ― 常に並べるとツールバーが詰まり、狭いウィンドウでは横に流れてしまう。
@@ -85,6 +97,7 @@ export const RENDERER_SETTINGS_KEYS = [
   'overlayAutoFade',
   'overlayFadedOpacity',
   'overlayBlur',
+  'overlayHand',
   'showLayerTriggers'
 ] as const satisfies ReadonlyArray<keyof Settings>
 
@@ -122,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   overlayAutoFade: true,
   overlayFadedOpacity: 0.2,
   overlayBlur: false,
+  overlayHand: 'both',
   showLayerTriggers: false,
   // QMKのTAPPING_TERMの既定値(engine/layerState.tsのDEFAULT_TAPPING_TERMと同じ)
   tappingTerm: 200,
