@@ -18,7 +18,7 @@ export function PreviewNotice({
   name?: string
   pinned: boolean
   onExit: () => void
-  /** 「@ は L2 + W」のような案内。あれば「プレビュー中」の代わりにこれを出す(記号の出し方)。 */
+  /** 「@ は L2 + W」のような案内。あれば「プレビュー中」の代わりにこれを出す(キーを探す)。 */
   hint?: ReactNode
 }): JSX.Element {
   return (

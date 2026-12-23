@@ -1,12 +1,12 @@
 /**
  * 通常ウィンドウのツールバー。常に1行。
  *
- *   [● Cornix LP ▾] [L0] [L1 BS長押し] … +5空き [Ctrl Shift Alt Win]   [JIS|US] [@ 記号の出し方] [オーバーレイへ] [設定]
+ *   [● Cornix LP ▾] [L0] [L1 BS長押し] … +5空き [Ctrl Shift Alt Win]   [JIS|US] [虫めがね キーを探す] [オーバーレイへ] [設定]
  *
  * - 左: 接続の状態とデバイス名。押すと、使う頻度の低い操作(読み直し・切断)のメニューが開く
  * - 中: レイヤーの一覧(LayerStrip)と、いま効いているモディファイア。いま出しているレイヤーは
  *   塗って輪を付ける。一覧をツールバーの中に置くのは、段を増やさずに図を大きく取るため
- * - 右: 表記の切り替え・記号の出し方・オーバーレイ・設定
+ * - 右: 表記の切り替え・キーを探す・オーバーレイ・設定
  *
  * 接続の操作は、未接続なら画面の中央、エラーならエラー表示の中に出す(ここには置かない)。
  * 幅が足りなければ状態の文字やレイヤーの補足を隠す(状態は丸の色と、ボタンの説明で分かる)。
@@ -20,7 +20,7 @@ import { formatShortcut } from '../lib/shortcut'
 import { messages } from '../messages'
 import { ModifierBadges } from './ModifierBadges'
 import { Button, buttonVariants } from './ui/Button'
-import { SlidersIcon, SpinnerIcon } from './ui/icons'
+import { SearchIcon, SlidersIcon, SpinnerIcon } from './ui/icons'
 import { Menu, MenuItem } from './ui/Menu'
 import { Popover } from './ui/Popover'
 
@@ -33,8 +33,8 @@ export interface ToolbarProps {
   settings: ReactNode
   /** 設定ボタンに印を付ける(新しい版があるとき)。 */
   settingsBadge?: boolean
-  /** 記号の出し方の中身。閉じる関数を受け取る(記号を選んだら閉じる)。キーボードを読み込むまでは渡さない。 */
-  symbols?: (close: () => void) => ReactNode
+  /** キーを探すの中身。閉じる関数を受け取る(キーを選んだら閉じる)。キーボードを読み込むまでは渡さない。 */
+  finder?: (close: () => void) => ReactNode
   /** いま効いているモディファイア(MOD_*ビット)。キーボードを読み込むまではnull(出さない)。 */
   mods: number | null
   /** 応答が途切れているが、まだ切れたとは見なしていない。 */
@@ -77,7 +77,7 @@ export function Toolbar({
   layers,
   settings,
   settingsBadge = false,
-  symbols,
+  finder,
   mods,
   stalled,
   roundTripMs = null,
@@ -187,21 +187,21 @@ export function Toolbar({
           ))}
         </div>
 
-        {symbols && (
+        {finder && (
           <Popover
             role="dialog"
             align="end"
-            title={messages.toolbar.symbols}
+            title={messages.toolbar.finder}
             buttonClassName={buttonVariants()}
             label={
               <>
-                <span className="font-bold">@</span>
+                <SearchIcon />
                 {/* 既定の幅(1180px)では隠す。出すとレイヤーの一覧が押し出される */}
-                <span className="max-xl:hidden">{messages.toolbar.symbols}</span>
+                <span className="max-xl:hidden">{messages.toolbar.finder}</span>
               </>
             }
           >
-            {symbols}
+            {finder}
           </Popover>
         )}
 

@@ -14,6 +14,14 @@ import { messages } from '../messages'
 /** 探す記号。JIS / USのどちらかで出るもの。 */
 export const SYMBOLS: readonly string[] = [...'!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~', '¥']
 
+export interface KnobTurn {
+  /** エンコーダーの番号(KnobButton.index)。 */
+  index: number
+  /** 0: 左回し(↺)、1: 右回し(↻)。encoders[layer][index][direction]の添字。 */
+  direction: 0 | 1
+}
+
+/** 記号を打つ(キーを探すでは、その働きを出す)1通り。 */
 export interface SymbolRoute {
   /** 文字が出るレイヤー。 */
   layer: number
@@ -24,6 +32,10 @@ export interface SymbolRoute {
   /** タップと長押しを兼ねるキーのタップか(「タップ」と添える)。 */
   tap: boolean
   cost: number
+  /** タップと長押しを兼ねるキーの長押し側か(「Space長押し」と言う)。 */
+  hold?: boolean
+  /** ノブを回す打ち方か。row・colはノブの押し込みキーの位置。 */
+  knob?: KnobTurn
 }
 
 export interface SymbolRouteInput {
@@ -86,6 +98,14 @@ export type RouteStep =
   | { kind: 'shift' }
   | { kind: 'key'; text: string }
 
+/** キーの一歩の言い方。ノブは回す向きで言うので、押し込みキーの名前は使わない。 */
+function keyStepText(route: SymbolRoute, keyName: string): string {
+  if (route.knob) return messages.finder.turn(route.knob.direction)
+  if (route.hold) return messages.finder.hold(keyName)
+  if (route.tap) return messages.finder.tap(keyName)
+  return keyName
+}
+
 /**
  * 経路を手順に分ける。レイヤーは行き方(「Space長押し」)で言い、無ければ番号。
  * キーはベースレイヤーでの名前で言う(L2の@でも「W」)。キーの位置はふだんの文字で覚えているため。
@@ -95,6 +115,6 @@ export function routeSteps(route: SymbolRoute, keyName: string, how: string | nu
   if (route.layer > 0)
     steps.push({ kind: 'layer', layer: route.layer, text: how ?? `L${route.layer}` })
   if (route.shift) steps.push({ kind: 'shift' })
-  steps.push({ kind: 'key', text: route.tap ? messages.symbols.tap(keyName) : keyName })
+  steps.push({ kind: 'key', text: keyStepText(route, keyName) })
   return steps
 }

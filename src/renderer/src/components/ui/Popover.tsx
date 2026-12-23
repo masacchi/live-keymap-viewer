@@ -42,7 +42,8 @@ export function Popover({
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
+      // 変換中のEscは、変換を取り消すためのもの(パネルごと閉じると、打っていた内容が失われる)
+      if (event.key === 'Escape' && !event.isComposing) setOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)

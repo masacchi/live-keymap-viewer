@@ -20,7 +20,7 @@ import type { KeyboardGeometry } from '../layout/geometry'
 import { layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { KeyboardView } from './KeyboardView'
-import { RouteChips } from './SymbolFinder'
+import { RouteChips } from './KeyFinder'
 
 /** 1ページに並べるレイヤーの数。A4横に上下2つで、キーの文字が読める大きさになる。 */
 const LAYERS_PER_PAGE = 2

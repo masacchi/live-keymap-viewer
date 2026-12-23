@@ -26,6 +26,26 @@ export function SlidersIcon(props: SVGProps<SVGSVGElement>): JSX.Element {
   )
 }
 
+/** 探す(虫めがね)。 */
+export function SearchIcon(props: SVGProps<SVGSVGElement>): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={14}
+      height={14}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      aria-hidden
+      {...props}
+    >
+      <circle cx={6.75} cy={6.75} r={4.5} />
+      <path d="M10.25 10.25L14 14" />
+    </svg>
+  )
+}
+
 /**
  * 読み込み中の印。薄い輪の上を短い弧が回る。回すのは呼び出し側(animate-spin)、色はcurrentColor。
  * ツールバーで状態の丸(8px)の代わりに出す。輪は線なので、丸と同じくらいに見えるよう12pxにしてある。

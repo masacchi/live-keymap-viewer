@@ -4,13 +4,13 @@
  * 出し方は3通り:
  *   - hovered … レイヤーの一覧のチップにポインタを乗せているあいだ。外せば戻る
  *   - pinned  … チップを押して固定したもの
- *   - lookup  … 記号の出し方で選んだ記号。そのレイヤーを固定し、押すキーを光らせる
+ *   - lookup  … キーを探すで選んだキー。そのレイヤーを固定し、押すキーを光らせる
  * 乗せている方が固定より勝つ。
  *
  * 戻す規則:
  *   - キーを押したら全部やめる(打ち始めたのに違うレイヤーが出たままだと、押したキーと図が食い違う)
- *   - Escで固定と記号の案内をやめる(乗せているものは、外せば戻るのでそのまま)
- *   - レイヤーの数が変わったら(キーボードが替わった)、範囲外の番号と記号の案内を捨てる
+ *   - Escで固定とキーの案内をやめる(乗せているものは、外せば戻るのでそのまま)
+ *   - レイヤーの数が変わったら(キーボードが替わった)、範囲外の番号とキーの案内を捨てる
  *
  * 規則はpreviewReducer / resolvePreviewの純粋な関数にしてあり、画面なしでテストできる。
  */
@@ -39,7 +39,7 @@ export type PreviewAction =
 
 export const NO_PREVIEW: PreviewState = { hovered: null, pinned: null, lookup: null }
 
-/** 記号の案内のために固定するレイヤー。ベースレイヤーで打てる記号なら固定しない(キーを光らせるだけ)。 */
+/** キーの案内のために固定するレイヤー。ベースレイヤーで打てるキーなら固定しない(キーを光らせるだけ)。 */
 function pinnedFor(lookup: SymbolLookup): number | null {
   return lookup.route.layer === 0 ? null : lookup.route.layer
 }
@@ -49,7 +49,7 @@ export function previewReducer(state: PreviewState, action: PreviewAction): Prev
     case 'hover':
       return { ...state, hovered: action.layer }
     case 'pin':
-      // 一覧やプレビューのラベルから固定を変えたら、記号の案内は当てはまらなくなる
+      // 一覧やプレビューのラベルから固定を変えたら、キーの案内は当てはまらなくなる
       return { ...state, pinned: action.layer, lookup: null }
     case 'pickSymbol':
       return { hovered: null, pinned: pinnedFor(action.lookup), lookup: action.lookup }
@@ -70,7 +70,7 @@ export interface ResolvedPreview {
   previewLayer: number | null
   /** 固定のプレビューか(乗せているだけならfalse)。ラベルに「戻る」を出すかどうか。 */
   pinned: boolean
-  /** いま効いている記号の案内。ほかのレイヤーに乗せたり固定を変えたりしたらnull。 */
+  /** いま効いているキーの案内。ほかのレイヤーに乗せたり固定を変えたりしたらnull。 */
   lookup: SymbolLookup | null
 }
 
@@ -127,7 +127,8 @@ export function usePreview({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') dispatch({ type: 'escape' })
+      // 変換中のEscは、変換を取り消すためのもの
+      if (event.key === 'Escape' && !event.isComposing) dispatch({ type: 'escape' })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

@@ -1,6 +1,6 @@
 /**
  * キーを探す(engine/keyFinder.ts)。モックのCornixで、記号以外のキーの打ち方と絞り込みを確かめる。
- * 設計はdocs/design/key-finder.md。
+ * 設計の理由はdocs/ARCHITECTURE.md §6。
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import {

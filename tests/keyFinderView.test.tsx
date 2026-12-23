@@ -1,7 +1,7 @@
 /**
  * キーを探すの一覧(components/KeyFinder.tsx)と、ツールバーの入口を静的に描いて確かめる。
  * 記号のカードの項目は、いまのSymbolFinderのテスト(tests/panels.test.tsx)から移したもの。
- * 設計はdocs/design/key-finder.md。
+ * 設計の理由はdocs/ARCHITECTURE.md §6。
  */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'

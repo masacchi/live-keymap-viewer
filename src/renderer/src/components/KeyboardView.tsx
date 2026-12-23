@@ -40,7 +40,7 @@ export interface KeyboardViewProps {
    * 色は図に出しているレイヤーの色。
    */
   highlightKeys?: ReadonlyArray<{ row: number; col: number }>
-  /** 光らせるキー。記号の出し方で選んだ記号を打つのに押すキー(Shiftも含む)。 */
+  /** 光らせるキー。キーを探すで選んだキーを打つのに押すキー(Shiftも含む)。 */
   flashKeys?: ReadonlyArray<{ row: number; col: number }>
   /**
    * ヒートマップを重ねるときの、キー(`row,col`)ごとの押した回数と塗りの濃さ(lib/heatmap.ts)。

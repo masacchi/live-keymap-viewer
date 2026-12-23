@@ -3,8 +3,8 @@
  *
  *   useVialKeyboard … キーボードとの接続・押下・レイヤー
  *   useSettings     … 設定(settings.json)
- *   useKeymapGuide  … キーマップから読む案内(行き方・記号の打ち方・キーの名前)
- *   usePreview      … 図のプレビュー(乗せる・固定・記号の案内)と、戻す規則
+ *   useKeymapGuide  … キーマップから読む案内(行き方・キーを探すの一覧・キーの名前)
+ *   usePreview      … 図のプレビュー(乗せる・固定・キーの案内)と、戻す規則
  *   useOverlayFade  … オーバーレイを薄くするかと、後ろのぼかし
  */
 import { type JSX, useCallback, useEffect, useMemo, useState } from 'react'
@@ -12,6 +12,7 @@ import type { AppInfo, HidCandidate } from '../../shared/ipc'
 import { DevicePicker } from './components/DevicePicker'
 import { KeyboardFrame } from './components/KeyboardFrame'
 import { KeyboardView } from './components/KeyboardView'
+import { KeyFinder, RouteChips } from './components/KeyFinder'
 import { LayerStrip } from './components/LayerStrip'
 import { LoadingPanel } from './components/LoadingPanel'
 import { OverlayControls } from './components/OverlayControls'
@@ -19,7 +20,6 @@ import { PreviewNotice } from './components/PreviewNotice'
 import { PrintSheet } from './components/PrintSheet'
 import { SettingsPanel } from './components/SettingsPanel'
 import { EmptyState, ErrorBanner } from './components/StatusViews'
-import { RouteChips, SymbolFinder } from './components/SymbolFinder'
 import { Toolbar } from './components/Toolbar'
 import { UnlockPanel } from './components/UnlockPanel'
 import { Button } from './components/ui/Button'
@@ -333,15 +333,16 @@ export default function App(): JSX.Element {
               />
             }
             settingsBadge={appUpdate.update.phase === 'available'}
-            symbols={
+            finder={
               live
                 ? (close) => (
-                    <SymbolFinder
-                      routes={guide.symbolRoutes}
+                    <KeyFinder
+                      entries={guide.finderEntries}
                       stepsOf={guide.stepsOf}
-                      onPick={(symbol, route) => {
+                      layerNames={names}
+                      onPick={(name, route) => {
                         close()
-                        preview.pickSymbol(symbol, route)
+                        preview.pickSymbol(name, route)
                       }}
                     />
                   )

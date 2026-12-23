@@ -118,7 +118,7 @@ async function normalScenes(page) {
   page.escape()
   await sleep(200)
 
-  await page.clickSelector('[title="記号の出し方"]')
+  await page.clickSelector('[title="キーを探す"]')
   await page.shot('12-symbols')
   await page.js(
     `[...document.querySelectorAll('[role=dialog] li button')].find((b) => b.textContent.startsWith('@')).click()`

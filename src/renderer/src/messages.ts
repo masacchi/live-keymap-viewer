@@ -96,7 +96,7 @@ export const messages = {
     toOverlay: 'オーバーレイへ',
     toNormal: '通常ウィンドウへ',
     modeShortcutHint: (shortcut: string) => `${shortcut}でも切り替えられます`,
-    symbols: '記号の出し方',
+    finder: 'キーを探す',
     settings: '設定',
     /** 新しい版があるとき、設定ボタンに付ける印の説明。 */
     updateAvailable: '新しい版があります(設定の「このアプリ」から更新できます)'
@@ -135,7 +135,7 @@ export const messages = {
     pinnedHint: '(キーを押すかEscで戻ります)',
     hoverHint: '(ポインタを外すと戻ります)',
     back: '戻る',
-    /** 記号の出し方で選んだとき(「@ は L2 + W」の「は」。前後の間は画面が余白で取る)。 */
+    /** キーを探すで選んだとき(「@ は L2 + W」の「は」。前後の間は画面が余白で取る)。 */
     symbolIs: 'は'
   },
 
@@ -332,14 +332,34 @@ export const messages = {
       '左右に分かれたキーボードで、片側だけを出します。キーの大きさはそのままで、ウィンドウの幅が変わります。アンロック中など、押しているキーを読めていないあいだは両手で出します'
   },
 
-  symbols: {
-    lead: '選ぶと、その記号を打つキーを図で示します。キーを押すかEscで戻ります',
+  /** キーを探す(components/KeyFinder.tsx)。 */
+  finder: {
+    lead: '選ぶと、そのキーの打ち方を図で示します。キーを押すかEscで戻ります',
+    searchLabel: 'キーを名前で絞り込む',
+    placeholder: 'F5・音量・マクロの中身などで絞り込み',
+    noMatch: (query: string) => `「${query}」に当たるキーは、このキーマップにありません`,
+    groups: {
+      symbol: '記号',
+      fn: 'ファンクションキー',
+      nav: 'カーソル移動',
+      special: '特殊キー',
+      media: 'メディア・音量',
+      mouse: 'マウス',
+      mod: 'モディファイア',
+      layer: 'レイヤーの切り替え',
+      macro: 'マクロ',
+      custom: 'カスタムキー',
+      alnum: '英数字',
+      other: 'その他'
+    },
     unavailable: 'このキーマップでは出せません',
     /** 2番目に手数の少ない打ち方の前に置く。 */
     alternative: 'または',
     /** 打ち方が2つ以上あるときのつなぎ(ツールチップと読み上げ用)。 */
     or: '、または',
-    tap: (key: string) => joinWords(key, 'タップ')
+    tap: (key: string) => joinWords(key, 'タップ'),
+    hold: (key: string) => joinWords(key, '長押し'),
+    turn: (direction: 0 | 1) => (direction === 1 ? 'ノブを右に回す' : 'ノブを左に回す')
   },
 
   /** 接続まわりで、そのまま画面に出す案内(session/keyboardConnection.ts)。 */

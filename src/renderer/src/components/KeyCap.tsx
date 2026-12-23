@@ -43,7 +43,7 @@ export interface KeyCapProps {
   unlockHint: boolean
   /** 縁取るか(プレビュー中の、そのレイヤーに入るキー)。色は--trigger。 */
   highlight?: boolean
-  /** 光らせるか(記号の出し方で選んだ記号を打つのに押すキー)。 */
+  /** 光らせるか(キーを探すで選んだキーを打つのに押すキー)。 */
   flash?: boolean
   /**
    * ヒートマップの表示中の、このキーを押した回数と塗りの濃さ(0〜1)。表示していなければ無い。

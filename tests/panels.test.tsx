@@ -7,12 +7,10 @@ import { ModifierBadges } from '@/components/ModifierBadges'
 import { OverlayControls } from '@/components/OverlayControls'
 import { PreviewNotice } from '@/components/PreviewNotice'
 import { SettingsPanel } from '@/components/SettingsPanel'
-import { SymbolFinder } from '@/components/SymbolFinder'
 import { Toolbar, type ToolbarProps } from '@/components/Toolbar'
 import { UnlockPanel } from '@/components/UnlockPanel'
 import { Button } from '@/components/ui/Button'
 import { describeTrigger, type LayerSummary, type LayerTrigger } from '@/engine/layerSummary'
-import { routeSteps } from '@/engine/symbolRoutes'
 import { toAppUpdate } from '@/hooks/useAppUpdate'
 import { overlayFaded } from '@/hooks/useOverlayFade'
 import {
@@ -543,55 +541,5 @@ describe('SettingsPanel', () => {
     expect(panel()).toMatch(/type="checkbox"[^>]*disabled=""/)
     expect(panel()).toContain('Windows 11でだけ使えます')
     expect(panel({ blurSupported: true })).toContain('強さはOSが決めます')
-  })
-})
-
-describe('SymbolFinder', () => {
-  const route = (layer: number, shift = false, tap = false) => ({
-    layer,
-    row: 0,
-    col: 1,
-    shift,
-    tap,
-    cost: (layer > 0 ? 1 : 0) + (shift ? 1 : 0)
-  })
-  const finder = (routes: Map<string, ReturnType<typeof route>[]>) =>
-    renderToStaticMarkup(
-      <SymbolFinder
-        routes={routes}
-        stepsOf={(r) =>
-          routeSteps(
-            r,
-            r.layer === 2 ? 'W' : r.shift ? '2' : ',',
-            r.layer === 2 ? 'Space長押し' : null
-          )
-        }
-        onPick={noop}
-      />
-    )
-
-  it('記号ごとに1枚のカードにし、記号と押すキーの組み合わせを対で出す', () => {
-    const html = finder(new Map([['@', [route(2)]]]))
-    // 読み上げでも「@ はSpace長押し+ W」と分かる
-    expect(html).toContain('aria-label="@: Space長押し + W"')
-    // レイヤーは番号ではなく行き方で言う
-    expect(html).toMatch(/background-color:var\(--color-layer-2\)">Space長押し</)
-    expect(html).toMatch(/>W<\/span>/)
-  })
-
-  it('2番目の打ち方を「または」で小さく添える', () => {
-    const html = finder(new Map([['"', [route(2), route(0, true)]]]))
-    expect(html).toContain('または')
-    expect(html).toContain('>Shift<')
-    expect(html).toContain('title="Space長押し + W、またはShift + 2"')
-  })
-
-  it('出せない記号のカードは押せなくし、そう書く', () => {
-    const html = finder(new Map([['¥', []]]))
-    expect(html).toMatch(/disabled=""[^>]*aria-label="¥: このキーマップでは出せません"/)
-  })
-
-  it('タップと長押しを兼ねるキーは「タップ」と添える', () => {
-    expect(routeSteps(route(0, false, true), '`', null)).toEqual([{ kind: 'key', text: '`タップ' }])
   })
 })
