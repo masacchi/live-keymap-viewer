@@ -21,7 +21,7 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::hid::HidBridge;
+use crate::hid::{CLOSE_WAIT, HidBridge, wait_closed};
 use crate::logfile;
 use crate::settings::{
     Bounds, CropAnchor, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, OverlayCrop, Settings, SettingsStore,
@@ -148,7 +148,7 @@ impl WindowManager {
     /// 位置とサイズを引き継いだままモードを切り替える。
     ///
     /// 透明ウィンドウは作り直すしかないので、新しいウィンドウの画面は、できた瞬間から
-    /// 同じキーボードを開きに行く。古い方はまだ20msごとにmatrixを読んでいて、raw HIDの
+    /// 同じキーボードを開きに行く。古い方はまだmatrixを読み続けていて、raw HIDの
     /// 応答は同じデバイスを開いている**全員**に配られる。Vialコマンド(`0xFE`)は応答を
     /// 照合できない(hid/vial.ts)ので、両方が話していると新しい方の読み込みが壊れる。
     /// そこで先に古い方にキーボードを解放させてから、新しいウィンドウを作る。
@@ -205,6 +205,12 @@ impl WindowManager {
                     return; // 取り消された
                 }
                 state.handover = None;
+            }
+            // 返事が無かった(画面が固まっている)ときも、古いウィンドウが開いたハンドルはここで閉じる。
+            // 押下を読み続けるのはRustのスレッドなので、画面が固まっていても読み続けてしまうため。
+            // 解放済みなら何も残っていない
+            if let Some(old) = &old {
+                wait_closed(manager.hid.close_owned_by(old.label()), CLOSE_WAIT);
             }
             let window = manager.create(next, bounds, old);
             if window.is_some() {
@@ -491,7 +497,8 @@ impl WindowManager {
                         .save(patch(bounds_key(mode), json!(uncrop_bounds(bounds, crop, anchor))));
                 }
             }
-            WindowEvent::Destroyed => hid.close_owned_by(this.label()),
+            // メインスレッドで来るので、閉じ終わりは待たない
+            WindowEvent::Destroyed => drop(hid.close_owned_by(this.label())),
             _ => {}
         });
         Some(window)

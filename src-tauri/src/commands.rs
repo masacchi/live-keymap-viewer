@@ -18,8 +18,10 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::hid::{HidBridge, HidDeviceInfo};
+use crate::link::{SendOptions, SendOutcome, to_message};
 use crate::logfile;
 use crate::pdf;
+use crate::poll::{PollEvent, PollSpec};
 use crate::settings::{
     GrantedDevice, MAX_LAYERS, OverlayCrop, Settings, SettingsStore, SnapTarget, WindowMode,
     is_granted, is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_name,
@@ -241,7 +243,8 @@ pub fn hid_remember(
     settings.remember_device(vendor_id, product_id, &name);
 }
 
-/// デバイスを開き、届いた入力レポートを`on_report`に流す。閉じるときに使う番号を返す。
+/// デバイスを開く。閉じるときに使う番号を返す。要求はhid_send / hid_poll_startで、Rustの1本のキューに並ぶ。
+/// 自分宛てでない入力レポート(hid_writeで書いたものへの応答など)は`on_report`に流す(WebHIDの形)。
 #[tauri::command]
 pub async fn hid_open(
     app: AppHandle,
@@ -254,16 +257,52 @@ pub async fn hid_open(
     spawn_blocking(move || hid.open(&owner, &path, on_report)).await.map_err(|e| e.to_string())?
 }
 
-/// 1つのレポートを書く(先頭はレポートID)。Bluetoothでは書き終わるまで数十ms待つことがある。
+/// 1つ送って、照合に合う応答を返す(link.rs)。応答・時間切れ・失敗はSendOutcomeで返す。
+/// Bluetoothでは1往復に0.5秒ほど、送り直すと数秒待つのでasyncにする。
+#[tauri::command]
+pub async fn hid_send(
+    app: AppHandle,
+    handle: u32,
+    data: Vec<u8>,
+    options: SendOptions,
+) -> Result<SendOutcome, String> {
+    let request = to_message(&data).ok_or("リクエストが32バイトを超えている")?;
+    let options = options.sanitized();
+    let hid = Arc::clone(&app.state::<Arc<HidBridge>>());
+    spawn_blocking(move || hid.send(handle, request, options)).await.map_err(|e| e.to_string())
+}
+
+/// 1つのレポートを書く(先頭はレポートID)。WebHIDの形のsendReport。応答はhid_openのon_reportに届く。
 #[tauri::command]
 pub async fn hid_write(app: AppHandle, handle: u32, data: Vec<u8>) -> Result<(), String> {
     let hid = Arc::clone(&app.state::<Arc<HidBridge>>());
     spawn_blocking(move || hid.write(handle, &data)).await.map_err(|e| e.to_string())?
 }
 
+/// 読み続ける(押下)。応答が変わったときなどだけ`on_event`に送る(poll.rsのPollEvent)。止めるときの番号を返す。
+/// 受け口に入れるだけで待たないので、asyncにしなくてよい。
 #[tauri::command]
-pub fn hid_close(handle: u32, hid: State<'_, Arc<HidBridge>>) {
-    hid.close(handle);
+pub fn hid_poll_start(
+    handle: u32,
+    spec: PollSpec,
+    on_event: Channel<PollEvent>,
+    hid: State<'_, Arc<HidBridge>>,
+) -> Result<u32, String> {
+    let spec = spec.sanitized().ok_or("リクエストが32バイトを超えている")?;
+    hid.start_polling(handle, spec, Box::new(move |event| on_event.send(event).is_ok()))
+}
+
+/// 読み続けるのをやめる。番号が違えば(もう差し替えたあとなら)何もしない。
+#[tauri::command]
+pub fn hid_poll_stop(handle: u32, id: u32, hid: State<'_, Arc<HidBridge>>) {
+    hid.stop_polling(handle, id);
+}
+
+/// 閉じる。送ったままの要求の応答を待ってから戻る(上限1秒)。待つのでasyncにする。
+#[tauri::command]
+pub async fn hid_close(app: AppHandle, handle: u32) -> Result<(), String> {
+    let hid = Arc::clone(&app.state::<Arc<HidBridge>>());
+    spawn_blocking(move || hid.close(handle)).await.map_err(|e| e.to_string())
 }
 
 /// 画面で起きたことをログに残す。スタックトレースが長いまま来るので、

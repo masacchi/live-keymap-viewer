@@ -1,7 +1,9 @@
 //! アプリの入口。起動と終了の段取りだけを持つ。
 //!
 //!   windows.rs  … 通常ウィンドウ / クリック透過オーバーレイの作り分けと切り替え
-//!   hid.rs      … キーボードとのraw HID(画面からはWebHIDと同じ形に見せる)
+//!   hid.rs      … キーボードとのraw HID(開く・閉じる・抜き差し。開いたデバイスごとにスレッドを動かす)
+//!   link.rs     … 1つのデバイスへの要求を1本のキューで送るワーカー(照合・タイムアウト)
+//!   poll.rs     … 押下を読み続ける決まり(間隔・変化の検出・遅れの集計)
 //!   commands.rs … 画面から呼ばれるコマンド
 //!   settings.rs … settings.jsonの検証と読み書き
 //!   logfile.rs  … log.txt(実機で何が起きたかを残す)
@@ -17,8 +19,10 @@
 mod channel;
 mod commands;
 mod hid;
+mod link;
 mod logfile;
 mod pdf;
+mod poll;
 mod settings;
 mod shortcut;
 mod tray;
@@ -80,7 +84,10 @@ fn main() {
             commands::hid_devices,
             commands::hid_remember,
             commands::hid_open,
+            commands::hid_send,
             commands::hid_write,
+            commands::hid_poll_start,
+            commands::hid_poll_stop,
             commands::hid_close,
             commands::log_report,
             commands::log_open,
