@@ -100,7 +100,7 @@ Vialコマンド(`0xFE`)は`msg[0]`から上書きするため照合できない
 (`macro.py`の`macro_deserialize_v2`)。ふつうのバイトは打つ文字、`0x01`で始まるものはキー操作:
 `0x01 0x01..0x03 kc`(タップ / 押す / 離す、1バイト)、`0x01 0x05..0x07 lo hi`(同じで2バイト、u16 LE)、
 `0x01 0x04 d1 d2`((d1 − 1) + (d2 − 1) × 255 ms待つ)。アプリはキーマップ・ノブ・Tap Danceのどこかに
-`M(n)`があるときだけ読み、数だけのNULが揃ったら読むのをやめる(`hid/vial.ts`の`getMacros`)。
+`M(n)`があるときだけ読み、数だけのNULが揃ったら読むのをやめる(`hid/featureCommands.ts`の`getMacros`)。
 コンボは枠の数だけ1往復ずつ読み、押すキーと出るキーが入っている枠だけを持つ(`getCombos`)。
 どちらも、キーの説明(ツールチップ)・PDF・添付の`keymap.json`に出す。コンボやマクロの**動き**は
 再現しない(押したキーから、コンボが成立したかは判定しない)。
@@ -109,7 +109,7 @@ Vialコマンド(`0xFE`)は`msg[0]`から上書きするため照合できない
 
 アプリは読み込みと読み直しのたびに`[0xFE, 0x0A, 7, 0]`・`[0xFE, 0x0A, 23, 0]`・`[0xFE, 0x0A, 22, 0]`を送る。
 判定時間は`data[0]`が0で値が0より大きければ、
-それをLT / MTの長押しの判定に使う(`hid/vial.ts`の`getTappingTerm`)。読めなければ(QMK設定の無い
+それをLT / MTの長押しの判定に使う(`hid/featureCommands.ts`の`getTappingTerm`)。読めなければ(QMK設定の無い
 vial-qmk、RMKで設定していない)アプリの設定の「長押しまで」を使う。Tap Danceはエントリごとの値を使う。
 判定のしかたは、23が1ならHold On Other Key Press、22が1ならPermissive Hold、両方0なら時間だけ。
 どちらも読めなければ、アプリの既定(Hold On Other Key Press)を使う(`getHoldMode`)。

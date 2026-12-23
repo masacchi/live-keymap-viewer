@@ -166,7 +166,7 @@ USBを抜き、BTだけで接続した状態で調べた。道具は§8。
 
 ### なぜ起きるか
 
-1. matrixの要求は、タイムアウト200ms・3回まで(`hid/vial.ts`の`getMatrixState`)
+1. matrixの要求は、タイムアウト200ms・3回まで(`hid/runtimeCommands.ts`の`getMatrixState`)
 2. 往復が200msを超えると、同じ要求をもう一度送る
 3. 最初の要求への応答が遅れて届く。**同じコマンドなので照合を通り**、送り直した要求の応答として受け取る
 4. 送り直した要求への応答は、**次の回の応答として**受け取られる。以後ずっと1回ずつずれ、
@@ -260,7 +260,7 @@ OSからは答えることを確認した(§2.6)。残りは**アプリで**ど�
 
 **(c) ポーリングの間隔**
 
-デスクトップ版の`poll.rs`も、ブラウザの`KeyboardSession.runPolling`も「1往復 → 20msの残りを待つ」なので、
+デスクトップ版の`poll.rs`も、ブラウザの`runScreenPolling`(`session/matrixPolling.ts`)も「1往復 → 20msの残りを待つ」なので、
 往復が20msを超えれば自然に往復の速さで回る。
 
 **テスト**: `tests/bluetoothLatency.test.ts`。`FirmwareBackedDevice`の`latencyMs`で
@@ -274,7 +274,7 @@ OSからは答えることを確認した(§2.6)。残りは**アプリで**ど�
 ポーリングもすぐ始まる。読み直しは裏で走る。つまり**BTで待たされるのは初回だけ**なので、P3で直すべきは
 「遅くても壊れないこと」に絞ってよい。ただし裏の読み直しはmatrixのポーリングと同じキューに並ぶので、
 取り違え(P3(b))の影響を受ける場面は多い。また交互に並ぶと、そのあいだ(BTで1分ほど)押下を約1秒に1回しか
-読めないので、遅い接続では確認の要求1つにつき先に押下を3回読む(`KeyboardSession.pacedTransport`。
+読めないので、遅い接続では確認の要求1つにつき先に押下を3回読む(`ReadPacer.pacedTransport`。
 押下は0.6秒ほどに1回、確認は2分ほど。デスクトップ版はRustが`pace`で間引く)。手動の「読み直す」は急いでいるはずなので間引かない。
 
 ### P4. 出力先の切り替えや抜き差しに追従する — **再接続の土台は済み**
@@ -298,7 +298,7 @@ RMKのカウンタは「まだ押されていないキーの数」(§2.5)なの�
 にしている(`unlocker.py`の`self.progress.setMaximum(max(self.progress.maximum(), unlock_counter))`)。
 vial-qmk(50から減る)とRMK(キーの数から減る)の両方で正しく出る。
 
-- `session/keyboardSession.ts`の`UnlockState.max`は、ポーリングする前は0(バーは空)、以後は見た`counter`の大きい方
+- `session/sessionState.ts`の`UnlockState.max`は、ポーリングする前は0(バーは空)、以後は見た`counter`の大きい方
 - `MockTransport`の`firmware: 'rmk'`で、RMKと同じバイト並びで答える。RMKはポーリングの応答に状態を
   詰めてからカウンタを数える(`vial.rs` 95–105行)ので、全部押した回は「カウンタ0・まだロック中」で、
   アンロック済みと返るのは次のポーリング。アプリはこの回を「待つ」と扱うので、1回(200ms)遅れて終わる

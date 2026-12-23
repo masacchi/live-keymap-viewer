@@ -159,7 +159,7 @@ export class NativeHidDevice extends EventTarget {
   async sendReport(reportId: number, data: BufferSource): Promise<void> {
     const handle = this.handle
     // WebHIDと同じく、書けないときはTransportErrorではないErrorで失敗させる。
-    // セッションはTransportError(タイムアウト)でなければ待たずに切る(session/keyboardSession.ts)
+    // セッションはTransportError(タイムアウト)でなければ待たずに切る(session/matrixPolling.ts)
     if (handle === null) throw new Error('デバイスが開かれていない')
     const body = toBytes(data)
     const report = new Uint8Array(body.length + 1)

@@ -57,7 +57,7 @@ export class NativeTransport implements Transport {
   }
 
   async send(request: Uint8Array, options: SendOptions = {}): Promise<Uint8Array> {
-    // validateは関数なのでRustに渡せない。照合はechoで行う(vial.tsのsend()が両方を付ける)
+    // validateは関数なのでRustに渡せない。照合はechoで行う(protocol.tsのsend()が両方を付ける)
     const { timeoutMs = 500, retries = 1, echo = 0, pace = 0 } = options
     const payload = pad(request)
     const handle = this.device.openHandle

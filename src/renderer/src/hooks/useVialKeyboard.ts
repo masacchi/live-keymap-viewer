@@ -4,7 +4,7 @@
  * デバイスの選び方・セッションの差し替え・切れたときの再接続はKeyboardConnectionが持つ。
  * ここでやるのは、状態をReactに渡すことだけ。
  *
- * Vialでの編集には、速い接続(USB)ならセッションが自分で気付いて反映する(keyboardSession.tsの
+ * Vialでの編集には、速い接続(USB)ならセッションが自分で気付いて反映する(keymapWatch.tsの
  * watchKeymap)。Bluetoothでは手動(「キーマップを読み直す」)だけにしてある。1回30秒以上かかり、
  * そのあいだ押下の表示も遅れるため。ウィンドウに戻ったことをきっかけには読まない(接続したときに
  * 読んでいる)。
@@ -33,7 +33,7 @@ const keymapCache = new LocalStorageKeymapCache()
  * 接続の出来事をログに残す見張り。**切れた理由は、実機では後から追えない**ので。
  *
  * 残すのは「エラーになった」「応答待ちに入った / 戻った(何秒詰まったか)」だけ。
- * 応答待ちはウィンドウのドラッグ中などに出る(keyboardSession.tsのSTALL_LIMIT_MS)ので、
+ * 応答待ちはウィンドウのドラッグ中などに出る(matrixPolling.tsのSTALL_LIMIT_MS)ので、
  * 切断まで至ったのか、詰まって戻っただけなのかが、これで区別できる。
  */
 function watchForLog(next: (state: ConnectionState) => void): (state: ConnectionState) => void {

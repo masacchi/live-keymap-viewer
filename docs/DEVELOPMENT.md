@@ -424,7 +424,10 @@ L0と一致することを確かめるテストがある。
 ### プロトコルのコマンドを足す
 
 1. [`hid/constants.ts`](../src/renderer/src/hid/constants.ts)にコマンドのバイトを足す
-2. [`hid/vial.ts`](../src/renderer/src/hid/vial.ts)に関数を足す。送信は必ず内部の`send()`を通す。
+2. 役割の合う`hid/*Commands.ts`([`keyboardCommands.ts`](../src/renderer/src/hid/keyboardCommands.ts) /
+   [`featureCommands.ts`](../src/renderer/src/hid/featureCommands.ts) /
+   [`runtimeCommands.ts`](../src/renderer/src/hid/runtimeCommands.ts))に関数を足し、
+   [`vial.ts`](../src/renderer/src/hid/vial.ts)から出し直す。送信は必ず`protocol.ts`の`send()`を通す。
    VIAコマンドなら応答の照合が自動で付く(`0xFE`は応答にエコーが無いので付かない)
 3. [`hid/mockTransport.ts`](../src/renderer/src/hid/mockTransport.ts)に、ファームと同じ応答を書く。
    **根拠はvial-qmkとRMKのソースで確認し、[PROTOCOL.md](PROTOCOL.md)に書き足す**

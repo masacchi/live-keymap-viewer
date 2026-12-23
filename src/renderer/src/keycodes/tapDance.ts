@@ -18,7 +18,7 @@ export interface TapDanceEntry {
 
 /**
  * 長押し(LT / MT / Tap Danceのhold)をいつ確定させるか。キーボードの設定に合わせる
- * (QMK設定のPermissive Hold / Hold On Other Key Press。RMKも同じ番号。hid/vial.tsのgetHoldMode。判定はengine/layerState.ts)。
+ * (QMK設定のPermissive Hold / Hold On Other Key Press。RMKも同じ番号。hid/featureCommands.tsのgetHoldMode。判定はengine/layerState.ts)。
  *
  * - `hold-on-other-key-press`: 押しているあいだに別のキーを**押した**瞬間に長押し
  * - `permissive-hold`: 押しているあいだに別のキーを**押して離した**ら長押し

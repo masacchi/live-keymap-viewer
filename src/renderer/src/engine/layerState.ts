@@ -32,7 +32,7 @@ export interface LayerEngineConfig {
   cols: number
   /** [layer][row][col]の生キーコード。 */
   keymap: number[][][]
-  /** 読んでいない枠はundefined(hid/vial.tsのtapDanceToRead)。 */
+  /** 読んでいない枠はundefined(hid/featureCommands.tsのtapDanceToRead)。 */
   tapDance: ReadonlyArray<TapDanceEntry | undefined>
   /** LTの既定tapping term。QMKのTAPPING_TERM相当。 */
   tappingTerm?: number

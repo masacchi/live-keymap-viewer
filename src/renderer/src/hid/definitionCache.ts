@@ -1,5 +1,5 @@
 /**
- * キーボード定義のキャッシュをlocalStorageに置く(hid/vial.tsのDefinitionCache)。
+ * キーボード定義のキャッシュをlocalStorageに置く(hid/keyboardLoader.tsのDefinitionCache)。
  *
  * 通常ウィンドウとオーバーレイの切り替えはウィンドウごと作り直すので、画面のメモリに
  * 持っても消えてしまう。localStorageなら両方のウィンドウ(同じオリジン)で共有でき、

@@ -1,5 +1,5 @@
 /**
- * キーマップのキャッシュをlocalStorageに置く(hid/vial.tsのKeymapCache)。
+ * キーマップのキャッシュをlocalStorageに置く(hid/keyboardLoader.tsのKeymapCache)。
  *
  * 置き場所をlocalStorageにする理由は定義のキャッシュ(hid/definitionCache.ts)と同じ。
  * 通常ウィンドウとオーバーレイはウィンドウごと作り直すので、画面のメモリに置くと消える。

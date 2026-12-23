@@ -27,7 +27,7 @@ export interface SendOptions {
   /**
    * 応答の先頭のこのバイト数が要求と同じなら、このリクエストへの応答とみなす(validateと同じ条件を、
    * 関数ではなく数で表したもの)。デスクトップ版はRustのキューが照合するので、関数は渡せずこちらを使う
-   * (hid/nativeTransport.ts)。0なら照合しない。vial.tsのsend()がvalidateと一緒に付ける。
+   * (hid/nativeTransport.ts)。0なら照合しない。protocol.tsのsend()がvalidateと一緒に付ける。
    */
   echo?: number
   /**
