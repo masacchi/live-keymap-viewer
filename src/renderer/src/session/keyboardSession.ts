@@ -4,6 +4,7 @@
  *   open → 読み込み → (ロックなら)アンロック → matrixポーリング
  *                                                  ‖ 止めずに並べて読む
  *                                              reload(変わっていたらポーリングを入れ替える)
+ *                                              watchKeymap(速い接続で、Vialでの編集を見張る)
  *
  * matrixポーリングは2通り。デスクトップ版(Transport.startPollingがある)ではRustが読み続け、
  * 押下が変わったときだけ知らせてくる(runNativePolling)。ブラウザとモックでは、ここで1往復ずつ
@@ -34,6 +35,8 @@ import {
   getUnlockStatus,
   type KeyboardSnapshot,
   type KeymapCache,
+  keymapChunkCount,
+  keymapChunkMatches,
   keymapUnchanged,
   type LoadProgress,
   loadCachedKeyboard,
@@ -49,7 +52,7 @@ import { buildGeometry, type KeyboardGeometry } from '../layout/geometry'
 import { messages } from '../messages'
 import { ClockBridge } from './clockBridge'
 import { LatencyStats } from './latencyStats'
-import { PollInterval } from './pollInterval'
+import { FAST_LINK_LEAVE_MS, PollInterval } from './pollInterval'
 import { matrixKey, RoundTripStats, SLOW_LINK_MS } from './roundTripStats'
 
 // 定義はpollInterval.tsにある(あちらからこのファイルを読むと循環するため)
@@ -84,6 +87,19 @@ export const ROUND_TRIP_LOG_MS = 60_000
 export const BACKGROUND_PACE_READS = 3
 /** 押下を読むのを待つ上限(ms)。ポーリングが止まっていても、裏の確認が止まったままにならないように。 */
 const BACKGROUND_PACE_TIMEOUT_MS = 2000
+
+/**
+ * 編集の見張りで、キーマップの1かけらを読む間隔(ms)。Cornixは40かけらなので1周は約4秒で、Vialから
+ * 目を移すまでに間に合う。これより縮めても得は無く、遅れのログ(読む間隔の95%点)に見張りの分が載る。
+ */
+export const WATCH_INTERVAL_MS = 100
+/**
+ * 見た目が最後に変わってから、見張りを始めるまでの時間(ms)。打鍵の合間に挟まないため
+ * (続けて打つ人の間隔は1秒より短い)。
+ */
+export const WATCH_IDLE_MS = 1000
+/** 見張りの要求が失敗した・違いを反映できなかったあと、次に読むまでの待ち(ms)。 */
+export const WATCH_RETRY_MS = 2000
 
 /**
  * タイムアウト(相手が詰まっているだけかもしれない)か、それ以外の失敗か。
@@ -138,6 +154,8 @@ export interface SessionState {
    * (既定はperformance.now)。画面に出るまでの時間を測るのに使う(lib/paintTiming.ts)。まだ無ければnull。
    */
   layersAt: number | null
+  /** 見張りがキーボード側の編集に気付いて反映した時刻(セッションの時計)。まだ無ければnull。 */
+  editedAt: number | null
 }
 
 export interface SessionOptions {
@@ -248,7 +266,8 @@ export class KeyboardSession {
       stalled: false,
       roundTripMs: null,
       loading: null,
-      layersAt: null
+      layersAt: null,
+      editedAt: null
     }
   }
 
@@ -324,7 +343,7 @@ export class KeyboardSession {
   }
 
   /**
-   * キーマップを読み直す。Vialで編集したあとに呼ぶ。
+   * キーマップを読み直す。Vialで編集したあとに呼ぶ(USBでは見張り(watchKeymap)が先に気付く)。
    *
    * **ポーリングは止めない。**裏の確認(verifyCached)と同じく、要求は1本のキューに並ぶので、
    * 読んでいるあいだはmatrixの間隔が延びるだけで、押下の表示は生きたままになる。
@@ -627,14 +646,100 @@ export class KeyboardSession {
   }
 
   /**
-   * 裏で読み直したキーマップに差し替え、ポーリングを入れ替える(読み直し・裏の確認)。
+   * 裏で読み直したキーマップに差し替え、ポーリングを入れ替える(読み直し・裏の確認・編集の見張り)。
    * レイヤーの状態は、それまで動いていたエンジンから引き継ぐ。
+   * patchは差し替えと一緒に知らせるもの。ここで世代が進むので、呼んだ側があとから入れようとしても、
+   * 自分が古いと判断して捨てることになる。
    */
-  private replaceKeymap(next: KeyboardSnapshot, reuseGeometry: boolean): void {
+  private replaceKeymap(
+    next: KeyboardSnapshot,
+    reuseGeometry: boolean,
+    patch: Partial<SessionState> = {}
+  ): void {
     const engine = this.install(next, reuseGeometry, this.current.engine)
-    this.update({ reloading: false })
+    this.update({ ...patch, reloading: false })
     const replaced = ++this.generation // 動いているポーリングを止めて入れ替える
     void this.runPolling(replaced, next, engine)
+  }
+
+  /**
+   * Vialでの編集に気付く。キーを押していないあいだに、キーマップを1かけら(1往復)ずつ読んで手元と
+   * 比べ、違っていたら全体を読み直す。要求は1本のキューに並ぶので、1往復ずつなら、押下を待たせるのも
+   * 1往復まで。見るのは応答を照合できるキーマップだけにして、Vialを開いたままでも取り違えないようにする。
+   *
+   * ポーリングの世代ごとに1本動く。待ちにsleepを使わないのは、あれが押下を読む間隔の待ちで、
+   * 混ぜると間隔が狂って見えるため(テストは呼ばれた長さを数えて、偽の時計を進める)。
+   */
+  private async watchKeymap(gen: number): Promise<void> {
+    const startedAt = this.now()
+    let index = 0
+    let wait = WATCH_INTERVAL_MS
+    while (this.alive(gen)) {
+      await defaultSleep(wait)
+      wait = WATCH_INTERVAL_MS
+      const { snapshot } = this.current
+      if (!this.alive(gen) || !snapshot || !this.canWatch(startedAt)) continue
+      try {
+        const same = await keymapChunkMatches(this.transport, snapshot, index)
+        // 応答を待つあいだに手動の読み直しが始まっていたら、結果は使わない
+        if (!this.alive(gen) || this.current.reloading) continue
+        if (same) index = (index + 1) % keymapChunkCount(snapshot)
+        else if (!(await this.applyEdit(gen))) wait = WATCH_RETRY_MS
+      } catch {
+        // 見張りの失敗ではセッションを落とさない。デバイスが消えたことは押下の読み取りが見つける
+        wait = WATCH_RETRY_MS
+      }
+    }
+  }
+
+  /**
+   * いま見張りの要求を送ってよいか。
+   *
+   * 往復が遅い(Bluetoothは450ms前後)と1往復で押下が半秒遅れるので、速い接続でだけ読む。
+   * PollInterval.fastで見ないのは、デスクトップ版では間隔をRustが決め、画面の側のPollIntervalが
+   * 動かないため。境目を縮め始め(10ms)でなく戻す側にするのは、ハブなどで10msを少し超えるUSBで、
+   * 何も言わずに効かなくなるのを避けるため。
+   */
+  private canWatch(startedAt: number): boolean {
+    const roundTrip = this.transport.roundTripMs
+    if (roundTrip == null || roundTrip >= FAST_LINK_LEAVE_MS) return false
+    const { layers, layersAt, reloading, stalled } = this.current
+    if (reloading || stalled) return false
+    // 押しているあいだは、離したことを早く知りたい
+    if (layers && layers.held.size > 0) return false
+    return this.now() - Math.max(startedAt, layersAt ?? startedAt) >= WATCH_IDLE_MS
+  }
+
+  /**
+   * 全体を2回読み、2回とも同じで手元と違えば差し替える。差し替えたらtrue。例外は投げない。
+   *
+   * 気付くのはVialで編集している最中なので、1回だけでは、書いている途中の半分だけ新しいキーマップや、
+   * Vial宛ての応答を取り違えた0xFE系(ノブ・Tap Danceなど)を出し得る。レイヤー数が違えば読めていないと
+   * みなす(vial-qmkはアンロックの進行中、VIAコマンドを要求のまま返すので、照合を通ったまま中身が0に
+   * なる。docs/PROTOCOL.md §2)。
+   */
+  private async applyEdit(gen: number): Promise<boolean> {
+    const previous = this.current.snapshot
+    if (!previous) return false
+    // 最初のawaitより前に立てて、手動の読み直しと重ならないようにする
+    this.update({ reloading: true })
+    try {
+      const first = await reloadKeymap(this.transport, previous)
+      if (!this.alive(gen)) return false
+      if (first.layers === previous.layers) {
+        const second = await reloadKeymap(this.transport, previous)
+        if (!this.alive(gen)) return false
+        if (keymapUnchanged(first, second) && !keymapUnchanged(previous, second)) {
+          this.log?.('info', 'キーマップ: 編集に気付いて反映した')
+          this.replaceKeymap(second, true, { editedAt: this.now() })
+          return true
+        }
+      }
+    } catch {
+      // 時間切れでも取り違え(ProtocolError)でも、前のキーマップのまま見張りに戻る
+    }
+    if (this.alive(gen)) this.update({ reloading: false })
+    return false
   }
 
   /**
@@ -652,6 +757,8 @@ export class KeyboardSession {
     // (アンロックが要るキーボードでは、それが済んでここに来る)
     const verify = this.pendingVerify
     this.pendingVerify = null
+    // 押下をどちらが読み続けるかによらず、見張りは画面の側で行う
+    void this.watchKeymap(gen)
     if (this.transport.startPolling) {
       // Rustが読み続けるのを受け付けてから確認を始める。先に確認の要求が届くと、paceが効かない
       await this.runNativePolling(gen, snapshot, engine)

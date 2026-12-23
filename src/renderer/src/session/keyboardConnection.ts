@@ -70,6 +70,7 @@ export const IDLE: ConnectionState = {
   roundTripMs: null,
   loading: null,
   layersAt: null,
+  editedAt: null,
   reconnecting: false,
   mock: false
 }

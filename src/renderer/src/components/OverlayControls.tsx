@@ -47,6 +47,11 @@ export interface OverlayControlsProps {
    */
   stalled?: boolean
   /**
+   * Vialでの編集を反映したことを知らせている。図の外のこのパネルに出すので、L0で薄く(隠して)いても
+   * 見える。
+   */
+  edited?: boolean
+  /**
    * キーマップを読み直す。Vialで編集したあと、通常ウィンドウに戻らなくても読み直せるように。
    * 渡さなければボタンを出さない。
    */
@@ -75,6 +80,7 @@ export function OverlayControls({
   blurSupported,
   hand,
   stalled = false,
+  edited = false,
   onReload,
   canReload = false,
   reloading = false,
@@ -148,8 +154,8 @@ export function OverlayControls({
         className={cn(
           'absolute left-2 top-2 z-20 flex items-center gap-2 rounded-lg border px-2 py-1.5',
           'border-line bg-surface transition-opacity',
-          // 応答待ちのあいだは、見落とさないよう濃く出す
-          active || stalled ? 'opacity-100' : 'opacity-45'
+          // 応答待ちと反映の知らせのあいだは、見落とさないよう濃く出す
+          active || stalled || edited ? 'opacity-100' : 'opacity-45'
         )}
       >
         {/*
@@ -182,6 +188,16 @@ export function OverlayControls({
           >
             <span className="inline-block size-2 rounded-full bg-warn" />
             {messages.status.stalled}
+          </span>
+        )}
+
+        {edited && !stalled && (
+          <span
+            title={messages.status.editedHint}
+            className="flex shrink-0 items-center gap-1.5 text-2xs font-semibold text-ink"
+          >
+            <span className="inline-block size-2 rounded-full bg-ok" />
+            {messages.status.edited}
           </span>
         )}
 

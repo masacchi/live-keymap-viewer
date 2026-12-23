@@ -58,7 +58,9 @@ export const messages = {
     reloading: '読み直し中…',
     stalled: '応答待ち…',
     stalledHint: '応答が途切れています。省電力で一瞬詰まることがあり、少し待つと戻ります',
-    roundTrip: (ms: number) => `(往復${ms}ms)`
+    roundTrip: (ms: number) => `(往復${ms}ms)`,
+    edited: 'Vialの変更を反映しました',
+    editedHint: 'キーボードのキーマップが変わっていたので、読み直して図に反映しました'
   },
 
   deviceMenu: {

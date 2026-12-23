@@ -1,4 +1,4 @@
-/** Vialでの編集を反映したことの知らせ方(docs/design/keymap-watch.md)。 */
+/** Vialでの編集を反映したことの知らせ方(docs/ARCHITECTURE.md §6)。 */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { OverlayControls, type OverlayControlsProps } from '@/components/OverlayControls'

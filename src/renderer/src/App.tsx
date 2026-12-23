@@ -24,6 +24,7 @@ import { Toolbar } from './components/Toolbar'
 import { UnlockPanel } from './components/UnlockPanel'
 import { Button } from './components/ui/Button'
 import { useAppUpdate } from './hooks/useAppUpdate'
+import { useEditNotice } from './hooks/useEditNotice'
 import { useKeyHeatmap } from './hooks/useKeyHeatmap'
 import { useKeymapGuide } from './hooks/useKeymapGuide'
 import { FADE_DELAY_MS, overlayFaded, useOverlayBlurSync } from './hooks/useOverlayFade'
@@ -68,6 +69,7 @@ export default function App(): JSX.Element {
   const { settings, update: updateSettings, setLayerName, forgetDevice, canSave } = useSettings()
   const appUpdate = useAppUpdate()
   const keyboard = useVialKeyboard(settings.tappingTerm)
+  const edited = useEditNotice(keyboard.editedAt)
   const [windowMode, setWindowMode] = useState<WindowMode>('normal')
   const [candidates, setCandidates] = useState<HidCandidate[] | null>(null)
   /** どのビルドが動いているか(設定パネルの隅)。ブラウザで開いたときはnullのまま。 */
@@ -271,6 +273,7 @@ export default function App(): JSX.Element {
             blurSupported={BLUR_SUPPORTED}
             hand={handSplit ? settings.overlayHand : undefined}
             stalled={keyboard.stalled}
+            edited={edited && keyboard.status === 'ready'}
             onReload={() => void keyboard.reload()}
             canReload={keyboard.status === 'ready'}
             reloading={keyboard.reloading}
@@ -351,6 +354,7 @@ export default function App(): JSX.Element {
             labelMode={settings.labelMode}
             windowMode={windowMode}
             reloading={keyboard.reloading}
+            edited={edited}
             onReload={() => void keyboard.reload()}
             onExportPdf={live && !printing ? () => void exportPdf() : undefined}
             onToggleHeatmap={

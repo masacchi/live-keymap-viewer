@@ -49,6 +49,8 @@ export interface ToolbarProps {
   labelMode: LabelMode
   windowMode: 'normal' | 'overlay'
   reloading: boolean
+  /** Vialでの編集を反映したことを知らせている(少しのあいだだけ)。 */
+  edited?: boolean
   onReload: () => void
   /** キーマップをPDFに書き出す。書き出せないとき(読み込み前など)は渡さない。 */
   onExportPdf?: () => void
@@ -83,6 +85,7 @@ export function Toolbar({
   labelMode,
   windowMode,
   reloading,
+  edited = false,
   onReload,
   onExportPdf,
   onToggleHeatmap,
@@ -91,17 +94,24 @@ export function Toolbar({
   onLabelMode,
   onToggleWindowMode
 }: ToolbarProps): JSX.Element {
+  // いま起きていること(応答待ち・読み直し中・エラーなど)を、反映の知らせで隠さない
+  const showEdited = edited && status === 'ready' && !stalled && !reloading
   const statusText = stalled
     ? messages.status.stalled
     : reloading
       ? messages.status.reloading
-      : messages.status[status]
+      : showEdited
+        ? messages.status.edited
+        : messages.status[status]
   const link = [deviceLabel, roundTripMs !== null ? messages.status.roundTrip(roundTripMs) : null]
     .filter(Boolean)
     .join('')
-  const title = [statusText, stalled ? messages.status.stalledHint : null, link]
-    .filter(Boolean)
-    .join(' ')
+  const hint = stalled
+    ? messages.status.stalledHint
+    : showEdited
+      ? messages.status.editedHint
+      : null
+  const title = [statusText, hint, link].filter(Boolean).join(' ')
   // 接続中・読み込み中・読み直し中は、丸の代わりに回る印にする。色は丸と同じで、
   // 接続中・読み込み中は黄、読み直しは接続したままなので緑。応答待ちは詰まっている
   // (読み進んでいない)ので、回さずに黄色の丸

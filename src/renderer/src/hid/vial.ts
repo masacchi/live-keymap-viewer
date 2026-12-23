@@ -165,7 +165,8 @@ const LONG: SendOptions = { retries: 20, timeoutMs: 500 }
  * `command_data = &data[1]`以降にしか書かない)ので、それで照合できる。値の取得(0x02)はサブIDも、
  * バッファ(0x12・0x0E)はオフセットと大きさもそのまま返ってくるので、そこまで比べて厳密に弾く。
  * Vialコマンド(0xFE)は`msg[0]`から上書きしてしまうため照合できない(0を返す)。
- * 幸い0xFE系は読み込み時にしか使わず、ポーリングの本流には出てこない。
+ * 幸い0xFE系は読み込みと読み直しのときにしか使わず、定期的に送る要求(押下の読み取りと編集の見張り)
+ * には出てこない。
  */
 export function echoLength(request: ArrayLike<number>): number {
   const id = request[0]
@@ -260,6 +261,59 @@ export async function getDefinition(
   return JSON.parse(json) as VialDefinition
 }
 
+/** キーマップの大きさと中身。全体を読むときと、手元と1かけらずつ比べるときに使う。 */
+export type KeymapShape = Pick<KeyboardSnapshot, 'layers' | 'rows' | 'cols' | 'keymap'>
+
+function keymapBytes({ layers, rows, cols }: Omit<KeymapShape, 'keymap'>): number {
+  return layers * rows * cols * 2
+}
+
+/** キーマップ全体を28バイトずつ読むときの回数。 */
+export function keymapChunkCount(shape: KeymapShape): number {
+  return Math.ceil(keymapBytes(shape) / BUFFER_FETCH_CHUNK)
+}
+
+/** キーマップのoffsetバイト目から1かけら(最大28バイト。末尾はsizeまで)を読む。 */
+async function readKeymapChunk(
+  transport: Transport,
+  offset: number,
+  size: number,
+  options: SendOptions
+): Promise<Uint8Array> {
+  const chunk = Math.min(size - offset, BUFFER_FETCH_CHUNK)
+  const data = await send(
+    transport,
+    [CMD_VIA_KEYMAP_GET_BUFFER, (offset >> 8) & 0xff, offset & 0xff, chunk],
+    options
+  )
+  return data.subarray(4, 4 + chunk)
+}
+
+/**
+ * 編集の見張りの要求は送り直さない。要求は1本のキューに並ぶので、LONGのままだと、応答が詰まったときに
+ * キューを10秒ふさいで押下を読めなくなる。
+ */
+const WATCH: SendOptions = { retries: 1, timeoutMs: 200 }
+
+/** index番目のかけらを1往復で読み、手元と同じか。失敗はそのまま投げる。 */
+export async function keymapChunkMatches(
+  transport: Transport,
+  shape: KeymapShape,
+  index: number
+): Promise<boolean> {
+  const offset = index * BUFFER_FETCH_CHUNK
+  const data = await readKeymapChunk(transport, offset, keymapBytes(shape), WATCH)
+  const { rows, cols, keymap } = shape
+  return data.every((byte, i) => {
+    const at = offset + i
+    const key = at >> 1
+    const layer = Math.floor(key / (rows * cols))
+    const row = Math.floor(key / cols) % rows
+    const code = keymap[layer][row][key % cols]
+    return byte === (at % 2 === 0 ? code >> 8 : code & 0xff) // キーコードはbig-endian
+  })
+}
+
 /** キーマップ全体を読み、[layer][row][col]に組み直す。 */
 export async function getKeymap(
   transport: Transport,
@@ -268,18 +322,12 @@ export async function getKeymap(
   cols: number,
   onStep?: StepReporter
 ): Promise<number[][][]> {
-  const size = layers * rows * cols * 2
+  const size = keymapBytes({ layers, rows, cols })
   const buffer = new Uint8Array(size)
   const chunks = Math.ceil(size / BUFFER_FETCH_CHUNK)
 
   for (let offset = 0; offset < size; offset += BUFFER_FETCH_CHUNK) {
-    const chunk = Math.min(size - offset, BUFFER_FETCH_CHUNK)
-    const data = await send(
-      transport,
-      [CMD_VIA_KEYMAP_GET_BUFFER, (offset >> 8) & 0xff, offset & 0xff, chunk],
-      LONG
-    )
-    buffer.set(data.subarray(4, 4 + chunk), offset)
+    buffer.set(await readKeymapChunk(transport, offset, size, LONG), offset)
     onStep?.(offset / BUFFER_FETCH_CHUNK + 1, chunks)
   }
 

@@ -1,5 +1,5 @@
 /**
- * Vialでの編集に自分で気付く(docs/design/keymap-watch.md)。
+ * Vialでの編集に自分で気付く(docs/ARCHITECTURE.md §6)。
  *
  * 時計は偽物(vi.useFakeTimers)で、待ちはすべてadvanceで進める。見張りはセッションの`sleep`ではなく
  * setTimeoutで待つ(`sleep`は押下を読む間隔のためのもので、ほかのテストがその長さを数えている)。

@@ -1,5 +1,5 @@
 /**
- * デスクトップ版(押下はRustが読み続ける)でも、Vialでの編集に気付くか(docs/design/keymap-watch.md)。
+ * デスクトップ版(押下はRustが読み続ける)でも、Vialでの編集に気付くか(docs/ARCHITECTURE.md §6)。
  * 規則の細かいところはkeymapWatch.test.tsで確かめ、ここでは経路が違っても動くことだけを見る。
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
