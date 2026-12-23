@@ -51,6 +51,7 @@ import {
   DYNAMIC_VIAL_GET_NUMBER_OF_ENTRIES,
   DYNAMIC_VIAL_TAP_DANCE_GET,
   MSG_LEN,
+  QSID_COMBO_TERM,
   QSID_HOLD_ON_OTHER_KEY_PRESS,
   QSID_PERMISSIVE_HOLD,
   QSID_TAPPING_TERM,
@@ -128,6 +129,8 @@ export interface MockOptions {
   holdMode?: HoldMode
   /** コンボの枠(押すキー4つと出るキー。0は使わない)。既定は枠が無い。 */
   combos?: ReadonlyArray<readonly [number, number, number, number, number]>
+  /** コンボの猶予時間として答える値(ms)。既定は答えない(知らない番号として0xFF)。 */
+  comboTerm?: number
   /**
    * マクロ。数と、マクロ領域(Vialの形式のバイト列。NULで区切る)。既定はマクロが無い。
    * 領域はbufferSizeまで0で埋めて答える。
@@ -168,6 +171,7 @@ export class MockTransport implements Transport {
   private readonly tappingTerm: number
   private readonly holdMode: HoldMode | undefined
   private readonly combos: MockOptions['combos']
+  private readonly comboTerm: number | undefined
   private readonly macros: MockOptions['macros']
   private readonly pressed = new Set<string>()
   private readonly definitionBytes: Uint8Array
@@ -193,6 +197,7 @@ export class MockTransport implements Transport {
     this.tappingTerm = options.tappingTerm ?? 0
     this.holdMode = options.holdMode
     this.combos = options.combos ?? []
+    this.comboTerm = options.comboTerm
     this.macros = options.macros
   }
 
@@ -494,6 +499,10 @@ export class MockTransport implements Transport {
           out[0] = 0
           out[1] = this.tappingTerm & 0xff
           out[2] = (this.tappingTerm >> 8) & 0xff
+        } else if (qsid === QSID_COMBO_TERM && this.comboTerm !== undefined) {
+          out[0] = 0
+          out[1] = this.comboTerm & 0xff
+          out[2] = (this.comboTerm >> 8) & 0xff
         } else if (
           this.holdMode &&
           (qsid === QSID_PERMISSIVE_HOLD || qsid === QSID_HOLD_ON_OTHER_KEY_PRESS)

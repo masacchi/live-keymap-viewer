@@ -149,6 +149,7 @@ tests/
   encoderStrip / knobButtons /
   layerSummary / symbolRoutes
   layerState                                  レイヤーの判定(ARCHITECTURE.md §4)
+  comboFire / comboFireView                   コンボが成立したかの推測と猶予時間、結果の表示と設定パネル
   preview                                     プレビューの規則(usePreviewのreducer)
   vial                                        プロトコル(モック相手)と応答の照合
   definitionCache / keymapCache               キャッシュの読み書き

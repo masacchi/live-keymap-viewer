@@ -162,7 +162,7 @@ export function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-/** 押しているキーと修飾キーを外した状態(レイヤーはそのまま)。 */
+/** 押しているキー・修飾キー・出しているコンボを外した状態(レイヤーはそのまま)。 */
 export function stillLayers(layers: LayerSnapshot): LayerSnapshot {
-  return { ...layers, held: new Map(), mods: 0 }
+  return { ...layers, held: new Map(), mods: 0, combos: [] }
 }

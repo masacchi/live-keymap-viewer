@@ -257,6 +257,21 @@ export function keyNameFor(mode: LabelMode, ctx: LabelContext): (raw: number) =>
   }
 }
 
+/**
+ * 出るキーの名前。モディファイア付きなら付けて書く(「Ctrl+C」)。Shift+印字キーは出る文字のまま(「!」)。
+ * 出る側ではモディファイアが要点になるので、「C」と出すkeyNameForとは分ける。
+ */
+export function outputNameFor(mode: LabelMode, ctx: LabelContext): (raw: number) => string {
+  const name = keyNameFor(mode, ctx)
+  const plain: LabelContext = { customKeycodes: ctx.customKeycodes, tapDance: ctx.tapDance }
+  return (raw) => {
+    const kc = decodeKeycode(raw)
+    if (kc.kind !== 'mods') return name(raw)
+    const { main, sub } = baseLabel(kc, mode, plain)
+    return sub ? `${sub}+${main}` : name(raw)
+  }
+}
+
 function baseLabel(kc: Keycode, mode: LabelMode, ctx: LabelContext): KeyLabel {
   switch (kc.kind) {
     case 'none':

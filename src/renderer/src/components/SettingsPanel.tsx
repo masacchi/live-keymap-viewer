@@ -102,6 +102,8 @@ export interface SettingsPanelProps {
   chromaKey?: ChromaKey
   /** 押したキーの履歴を出すか(設定の値)。渡さなければ欄を出さない。 */
   keyHistory?: boolean
+  /** コンボの結果をキーに出すか(設定の値)。渡さなければ欄を出さない。 */
+  showCombos?: boolean
   /** 通常ウィンドウの配色。変えられるときだけ渡す(渡さなければ選択を出さない)。 */
   theme?: ThemeMode
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
@@ -265,6 +267,7 @@ export function SettingsPanel({
   view,
   chromaKey,
   keyHistory,
+  showCombos,
   theme,
   appInfo,
   settingsFile,
@@ -421,6 +424,20 @@ export function SettingsPanel({
           <p className="text-2xs text-muted">
             {messages.settings.holdMode[keyboardHoldMode ?? 'unknown']}
           </p>
+        )}
+        {showCombos !== undefined && (
+          <label className="flex items-start gap-2 text-xs text-ink">
+            <input
+              type="checkbox"
+              checked={showCombos}
+              onChange={(event) => onChange({ showCombos: event.target.checked })}
+              className="mt-0.5 accent-ink"
+            />
+            <span>
+              {messages.settings.showCombos}
+              <span className="block text-2xs text-muted">{messages.settings.showCombosHint}</span>
+            </span>
+          </label>
         )}
       </Section>
 

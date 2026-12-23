@@ -251,6 +251,8 @@ pub struct Settings {
     /// オーバーレイの見せ方(図 / レイヤー名だけ。src/shared/settings.tsのOverlayView)。
     pub overlay_view: OverlayView,
     pub show_layer_triggers: bool,
+    /// 成立したとみなしたコンボの結果を、構成キーの中に出すか。
+    pub show_combos: bool,
     pub tapping_term: i64,
     /// 通常ウィンドウとオーバーレイを切り替えるショートカット(`Ctrl+Alt+K`の形。shortcut.rs)。
     pub toggle_shortcut: String,
@@ -443,6 +445,7 @@ pub fn sanitize(raw: &Value) -> Settings {
             _ => DEFAULT_OVERLAY_VIEW,
         },
         show_layer_triggers: flag(value.get("showLayerTriggers"), DEFAULT_SHOW_LAYER_TRIGGERS),
+        show_combos: flag(value.get("showCombos"), DEFAULT_SHOW_COMBOS),
         tapping_term: clamp_tapping_term(value.get("tappingTerm")),
         toggle_shortcut: sanitize_shortcut(value.get("toggleShortcut")),
         key_heatmap: flag(value.get("keyHeatmap"), DEFAULT_KEY_HEATMAP),
@@ -774,6 +777,7 @@ mod tests {
             "overlayHand": "left",
             "overlayView": "layer",
             "showLayerTriggers": true,
+            "showCombos": false,
             "tappingTerm": 250,
             "toggleShortcut": "Ctrl+Shift+F9",
             "keyHeatmap": true,
@@ -804,6 +808,15 @@ mod tests {
         assert!(!Settings::default().key_history);
         assert!(on(json!(true)));
         assert!(!on(json!("true")));
+    }
+
+    #[test]
+    fn コンボの結果は既定でオン() {
+        let on = |raw: Value| sanitize(&raw).show_combos;
+        assert!(Settings::default().show_combos);
+        assert!(on(json!({})));
+        assert!(on(json!({ "showCombos": "false" })));
+        assert!(!on(json!({ "showCombos": false })));
     }
 
     #[test]

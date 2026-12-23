@@ -59,6 +59,7 @@
     "overlayHand": { "type": "enum", "rust": "OverlayHand", "default": "both", "renderer": true },
     "overlayView": { "type": "enum", "rust": "OverlayView", "default": "keys", "renderer": true },
     "showLayerTriggers": { "type": "bool", "default": false, "renderer": true },
+    "showCombos": { "type": "bool", "default": true, "renderer": true },
     "tappingTerm": {
       "type": "int",
       "default": 200,

@@ -29,6 +29,7 @@ pub const DEFAULT_OVERLAY_BLUR: bool = false;
 pub const DEFAULT_OVERLAY_HAND: OverlayHand = OverlayHand::Both;
 pub const DEFAULT_OVERLAY_VIEW: OverlayView = OverlayView::Keys;
 pub const DEFAULT_SHOW_LAYER_TRIGGERS: bool = false;
+pub const DEFAULT_SHOW_COMBOS: bool = true;
 /// 長押しの判定時間(ms)。範囲はQMKのTAPPING_TERMとしてふつうに使われる幅、既定はQMKの既定値。
 pub const TAPPING_TERM_MIN: f64 = 100.0;
 pub const TAPPING_TERM_MAX: f64 = 500.0;
@@ -40,7 +41,7 @@ pub const DEFAULT_CHROMA_KEY: ChromaKey = ChromaKey::Off;
 pub const DEFAULT_KEY_HISTORY: bool = false;
 
 /// 画面から変えてよい項目。ほかは専用の手順で書く。
-pub const RENDERER_SETTINGS_KEYS: [&str; 14] = [
+pub const RENDERER_SETTINGS_KEYS: [&str; 15] = [
     "labelMode",
     "theme",
     "overlayOpacity",
@@ -50,6 +51,7 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 14] = [
     "overlayHand",
     "overlayView",
     "showLayerTriggers",
+    "showCombos",
     "tappingTerm",
     "toggleShortcut",
     "keyHeatmap",
@@ -82,6 +84,7 @@ pub const DEFAULTS_JSON: &str = r#"{
   "overlayHand": "both",
   "overlayView": "keys",
   "showLayerTriggers": false,
+  "showCombos": true,
   "tappingTerm": 200,
   "toggleShortcut": "Ctrl+Alt+K",
   "keyHeatmap": false,

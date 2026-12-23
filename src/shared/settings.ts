@@ -87,6 +87,8 @@ export interface Settings {
    * 出さなくても、チップにポインタを乗せればツールチップで分かる。
    */
   showLayerTriggers: boolean
+  /** 成立したとみなしたコンボの結果を、構成キーの中に出すか(推測なので、オフにできる)。 */
+  showCombos: boolean
   /**
    * 長押しと見なすまでの時間(ms)。LTのレイヤーが出るのを表示するのに使う(アプリの推定)。
    * キーボードのファームの設定(tapping term / hold timeout)と合わせる。ずれると、表示だけ

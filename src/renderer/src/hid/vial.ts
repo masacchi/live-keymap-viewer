@@ -11,6 +11,7 @@
 
 export {
   getCombos,
+  getComboTerm,
   getDynamicEntryCount,
   getHoldMode,
   getMacros,

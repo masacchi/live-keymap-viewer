@@ -495,6 +495,20 @@ body.overlay .app-shell.faded {
   opacity: 0.5;
 }
 
+/*
+ * 成立したコンボの構成キー。離したあともしばらく結果を出すので、押下(塗り)と分かれるように枠だけを黄にする。
+ * 透過のキーでも、結果の文字は薄くしない
+ */
+.key-combo .cap {
+  stroke: var(--color-press);
+  stroke-width: 3;
+}
+
+.key-combo .main,
+.key-combo .sub {
+  opacity: 1;
+}
+
 .key-pressed .cap {
   fill: var(--color-press-settled);
   stroke: var(--color-press-settled-line);

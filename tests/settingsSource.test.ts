@@ -54,6 +54,7 @@ describe('いまの値から変えない', () => {
       overlayHand: 'both',
       overlayView: 'keys',
       showLayerTriggers: false,
+      showCombos: true,
       tappingTerm: 200,
       toggleShortcut: 'Ctrl+Alt+K',
       keyHeatmap: false,
@@ -93,7 +94,8 @@ describe('いまの値から変えない', () => {
         'overlayBlur',
         'overlayHand',
         'overlayView',
-        'showLayerTriggers'
+        'showLayerTriggers',
+        'showCombos'
       ].sort()
     )
   })

@@ -9,6 +9,7 @@ import { buildGeometry } from '../layout/geometry'
 import { SUPPORTED_VIA_PROTOCOL, SUPPORTED_VIAL_PROTOCOL, VIAL_PROTOCOL_DYNAMIC } from './constants'
 import {
   getCombos,
+  getComboTerm,
   getDynamicEntryCount,
   getHoldMode,
   getMacros,
@@ -80,6 +81,8 @@ export interface CachedKeymap {
   holdMode?: HoldMode | null
   macros?: MacroAction[][]
   combos?: ComboEntry[]
+  /** コンボの猶予時間。これを持たない前の版のキャッシュでは無い。 */
+  comboTerm?: number | null
 }
 
 export interface KeymapCache {
@@ -101,7 +104,8 @@ export function toCachedKeymap(snapshot: KeyboardSnapshot): CachedKeymap {
     tappingTerm: snapshot.tappingTerm,
     holdMode: snapshot.holdMode,
     macros: snapshot.macros,
-    combos: snapshot.combos
+    combos: snapshot.combos,
+    comboTerm: snapshot.comboTerm
   }
 }
 
@@ -156,6 +160,7 @@ export async function loadCachedKeyboard(
     holdMode: cached.holdMode ?? null,
     macros: cached.macros ?? [],
     combos: cached.combos ?? [],
+    comboTerm: cached.comboTerm ?? null,
     matrixTestSupported: isMatrixTestSupported(vialProtocol, cached.rows, cached.cols)
   }
 }
@@ -238,6 +243,8 @@ export async function loadKeyboard(
   const holdMode = await getHoldMode(transport)
   const macros = usesMacros(keymap, encoders, tapDance) ? await getMacros(transport) : []
   const combos = await getCombos(transport, dynamic.combo)
+  // 猶予時間は、使っているコンボがあるときだけ読む(使っていなければ往復を増やさない)
+  const comboTerm = combos.length > 0 ? await getComboTerm(transport) : null
 
   return {
     viaProtocol,
@@ -256,6 +263,7 @@ export async function loadKeyboard(
     holdMode,
     macros,
     combos,
+    comboTerm,
     matrixTestSupported: isMatrixTestSupported(vialProtocol, rows, cols)
   }
 }
@@ -290,6 +298,7 @@ export async function reloadKeymap(
   const holdMode = await getHoldMode(transport)
   const macros = usesMacros(keymap, encoders, tapDance) ? await getMacros(transport) : []
   const combos = await getCombos(transport, dynamic.combo)
+  const comboTerm = combos.length > 0 ? await getComboTerm(transport) : null
 
   return {
     ...previous,
@@ -301,7 +310,8 @@ export async function reloadKeymap(
     tappingTerm,
     holdMode,
     macros,
-    combos
+    combos,
+    comboTerm
   }
 }
 
@@ -320,7 +330,8 @@ export function keymapUnchanged(before: KeyboardSnapshot, after: KeyboardSnapsho
       s.tappingTerm,
       s.holdMode,
       s.macros,
-      s.combos
+      s.combos,
+      s.comboTerm
     ])
   return editable(before) === editable(after)
 }

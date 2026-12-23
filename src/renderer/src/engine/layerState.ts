@@ -7,8 +7,12 @@
  * - LT(n, kc)と、on_holdがMO(n)のTap Danceは「tapping termを超えた」か、判定のしかた(HoldMode)
  *   しだいで「押している間に別のキーが押された / 押して離された」で有効になる
  * - TG(n) / TO(n) / DF(n)は押した時点で反映する
+ *
+ * コンボが成立したかの推測(comboTracker.ts)もここで更新する。押した時刻とキーコードをここが持ち、
+ * 消す時刻も長押しの確定と同じタイマーに乗るため。レイヤーの判定には影響させない。
  */
 import { decodeKeycode, type Keycode, modifierBitsOf } from '../keycodes/decode'
+import type { ComboEntry } from '../keycodes/dynamicEntries'
 import {
   type HoldMode,
   holdLayerOf,
@@ -20,6 +24,7 @@ import {
 export type { HoldMode }
 
 import { keyId } from '../layout/geometry'
+import { DEFAULT_COMBO_TERM, type ShownCombo, updateShownCombos } from './comboTracker'
 
 export const DEFAULT_TAPPING_TERM = 200
 
@@ -38,6 +43,13 @@ export interface LayerEngineConfig {
   tappingTerm?: number
   /** 長押しの判定のしかた。無ければDEFAULT_HOLD_MODE。 */
   holdMode?: HoldMode
+  /** 使っているコンボ。無ければ、成立したかを推測しない。 */
+  combos?: readonly ComboEntry[]
+  /**
+   * コンボの猶予時間(ms)。無ければDEFAULT_COMBO_TERM。
+   * 読めなかったときのnullもそのまま受ける(KeyboardSnapshotの値を詰め替えずに渡せるように)。
+   */
+  comboTerm?: number | null
 }
 
 export interface HeldKey {
@@ -45,6 +57,11 @@ export interface HeldKey {
   col: number
   /** 押した瞬間のレイヤー状態で解決したキーコード。 */
   keycode: Keycode
+  /**
+   * コンボの構成キーかを比べるキーコード。押した瞬間の、決まっていない長押しを除いたレイヤーの値
+   * (ファームは長押しの判定より前にコンボを見る)。あとで変えない。
+   */
+  comboRaw: number
   /** keycodeが決まったレイヤー(透過ならたどった先)。pendingのあいだは仮。打鍵を数えるのに使う。 */
   layer: number
   /** 押した時刻(ms)。 */
@@ -86,6 +103,8 @@ export interface LayerSnapshot {
   mods: number
   /** いま押されている物理キー。キーは`row,col`。 */
   held: Map<string, HeldKey>
+  /** 成立したとみなして出しているコンボ。 */
+  combos: readonly ShownCombo[]
 }
 
 /** 1キー分の、解決済みキーコード。 */
@@ -101,10 +120,11 @@ export interface ResolvedKey {
 }
 
 export class LayerEngine {
-  private readonly config: Required<LayerEngineConfig>
+  private readonly config: Required<LayerEngineConfig> & { comboTerm: number }
   private defaultLayer = 0
   private readonly toggled = new Set<number>()
   private held = new Map<string, HeldKey>()
+  private shownCombos: readonly ShownCombo[] = []
 
   constructor(config: LayerEngineConfig) {
     // tappingTermを「渡さない」と「undefinedを渡す」を同じに扱う。セッションは設定を受け取る前に
@@ -114,7 +134,9 @@ export class LayerEngine {
     this.config = {
       ...config,
       tappingTerm: config.tappingTerm ?? DEFAULT_TAPPING_TERM,
-      holdMode: config.holdMode ?? DEFAULT_HOLD_MODE
+      holdMode: config.holdMode ?? DEFAULT_HOLD_MODE,
+      combos: config.combos ?? [],
+      comboTerm: config.comboTerm ?? DEFAULT_COMBO_TERM
     }
   }
 
@@ -136,6 +158,7 @@ export class LayerEngine {
     this.defaultLayer = 0
     this.toggled.clear()
     this.held = new Map()
+    this.shownCombos = []
   }
 
   /**
@@ -154,6 +177,7 @@ export class LayerEngine {
     this.toggled.clear()
     for (const layer of previous.toggled) this.toggled.add(layer)
     this.held = new Map([...previous.held].map(([id, key]) => [id, { ...key }]))
+    this.shownCombos = previous.shownCombos
   }
 
   /**
@@ -189,6 +213,7 @@ export class LayerEngine {
     // 3. 経過時間による長押し確定
     this.decideHolds(now)
     this.settlePending()
+    this.updateCombos(now)
 
     return this.snapshot()
   }
@@ -204,10 +229,14 @@ export class LayerEngine {
   advance(now: number): LayerSnapshot {
     this.decideHolds(now)
     this.settlePending()
+    this.updateCombos(now)
     return this.snapshot()
   }
 
-  /** まだ長押しが確定していないキーのうち、いちばん早く確定する時刻。無ければnull。 */
+  /**
+   * 押下が変わらなくても表示が変わる、いちばん早い時刻(長押しの確定と、コンボの表示の終わり)。
+   * 無ければnull。
+   */
   nextDecisionAt(): number | null {
     let next: number | null = null
     for (const key of this.held.values()) {
@@ -215,7 +244,20 @@ export class LayerEngine {
       const at = key.pressedAt + key.tappingTerm
       if (next === null || at < next) next = at
     }
+    for (const { until } of this.shownCombos) {
+      if (until !== null && (next === null || until < next)) next = until
+    }
     return next
+  }
+
+  private updateCombos(now: number): void {
+    this.shownCombos = updateShownCombos({
+      shown: this.shownCombos,
+      held: this.held,
+      combos: this.config.combos,
+      termMs: this.config.comboTerm,
+      now
+    })
   }
 
   private decideHolds(now: number): void {
@@ -258,6 +300,9 @@ export class LayerEngine {
   }
 
   private pressKey(row: number, col: number, now: number): void {
+    // コンボと比べる値は、このキーで長押しが決まる前のレイヤーで取る
+    const comboRaw = this.resolveRaw(row, col, this.computeActiveLayers()).raw
+
     // 先に、いま押されている長押しキーを「割り込まれた」ことにする。
     // hold-on-other-key-pressなら、これで長押しに決まり、このキーは上のレイヤーで解決される。
     // ほかの判定のしかたでは、まだ決まっていない長押しキーがあれば、このキーを保留にする
@@ -280,6 +325,7 @@ export class LayerEngine {
       row,
       col,
       keycode,
+      comboRaw,
       layer: resolved.layer,
       pressedAt: now,
       holdLayer,
@@ -364,7 +410,8 @@ export class LayerEngine {
       defaultLayer: this.defaultLayer,
       toggledLayers: [...this.toggled].sort((a, b) => a - b),
       mods,
-      held
+      held,
+      combos: this.shownCombos
     }
   }
 

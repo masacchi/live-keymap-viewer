@@ -172,6 +172,7 @@ export const messages = {
   keyCap: {
     presses: (count: number) => `押した回数 ${count.toLocaleString()}`,
     holding: '長押し中',
+    combo: 'コンボ',
     holdingKey: (key: string) => joinWords(key.trim(), '長押し中'),
     none: '(なし)',
     holdTo: (layer: number, name?: string) => `長押しで${joinWords(`L${layer}`, name ?? '')}`,
@@ -341,6 +342,9 @@ export const messages = {
     shortcutTaken:
       'この組み合わせは、ほかのアプリが使っているため登録できませんでした。別の組み合わせにしてください',
     keys: 'キーの判定',
+    showCombos: 'コンボの結果をキーに出す',
+    showCombosHint:
+      '同時に押すキーがそろったら、出るキー(Escなど)をそのキーの中に短く出します。押したタイミングからの推測なので、実際の入力とずれることがあります(Bluetoothでは特に、出なかったり、続けて打っただけで出たりします)',
     tappingTerm: '長押しまで',
     tappingTermValue: (ms: number) => `${ms}ms`,
     tappingTermHint:
@@ -403,6 +407,7 @@ export const messages = {
       overlayView: 'オーバーレイの見せ方',
       chromaKey: '図の背景',
       showLayerTriggers: 'レイヤーの行き方を添える',
+      showCombos: 'コンボの結果をキーに出す',
       tappingTerm: '長押しまで',
       toggleShortcut: '切り替えのショートカット',
       layerNames: 'レイヤー名',

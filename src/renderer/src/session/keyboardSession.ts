@@ -83,15 +83,16 @@ export type {
 export const UNLOCK_POLL_MS = 200
 
 /**
- * 押下・表示レイヤー・モディファイアだけを見た指紋。これが同じなら画面は変わらない。
+ * 押下・表示レイヤー・モディファイア・出しているコンボだけを見た指紋。これが同じなら画面は変わらない。
  * モディファイアも入れるのは、MT(Shift)が時間だけで長押し確定したときに、押下の並びは
- * 変わらないままShiftの強調だけが変わるため。
+ * 変わらないままShiftの強調だけが変わるため。コンボは、時間が来て消えるときに押下が変わらない。
  */
 export function signatureOf(layers: LayerSnapshot): string {
   const held: string[] = []
   for (const [id, key] of layers.held) held.push(`${id}:${key.holdActive ? 1 : 0}`)
   held.sort()
-  return `${layers.displayLayer}|${layers.activeLayers.join(',')}|${layers.mods}|${held.join(' ')}`
+  const combos = layers.combos.map((combo) => `${combo.index}:${combo.firedAt}`).join(' ')
+  return `${layers.displayLayer}|${layers.activeLayers.join(',')}|${layers.mods}|${held.join(' ')}|${combos}`
 }
 
 function describeError(error: unknown): string {
@@ -114,7 +115,7 @@ export class KeyboardSession {
   private readonly latency = new LatencyStats()
   private readonly unlockPollMs: number
   private readonly log: SessionOptions['log']
-  /** 次に長押しが確定する時刻に掛けたタイマー(scheduleDecision)。 */
+  /** 次に長押しの確定かコンボの表示の終わりが来る時刻に掛けたタイマー(scheduleDecision)。 */
   private decisionTimer: ReturnType<typeof setTimeout> | null = null
   /** 遅い接続で、裏の確認を間引く。 */
   private readonly pacer: ReadPacer
@@ -318,7 +319,8 @@ export class KeyboardSession {
   }
 
   /**
-   * 次に長押しが確定する時刻にタイマーを掛け、押下を読むのを待たずに表示を切り替える。
+   * 次に長押しが確定する(かコンボの表示が終わる)時刻にタイマーを掛け、押下を読むのを待たずに
+   * 表示を切り替える。
    *
    * Bluetoothでは押下を読む1往復に0.5秒ほどかかるので、読んだときにしか判定しないと、押してから
    * レイヤーが出るまで「判定時間」ではなく「応答2回分」(0.5〜1秒)かかる。離したことは、BLEでは
@@ -432,7 +434,9 @@ export class KeyboardSession {
       tapDance: snapshot.tapDance,
       tappingTerm: this.tappingTermFor(snapshot),
       // 長押しの判定のしかたも、キーボードの設定に合わせる(読めなければエンジンの既定)
-      holdMode: snapshot.holdMode ?? undefined
+      holdMode: snapshot.holdMode ?? undefined,
+      combos: snapshot.combos,
+      comboTerm: snapshot.comboTerm
     })
     if (previous) engine.inheritFrom(previous)
     const geometry =

@@ -24,6 +24,7 @@ import {
   DYNAMIC_VIAL_TAP_DANCE_GET,
   QK_MACRO_FIRST,
   QK_MACRO_LAST,
+  QSID_COMBO_TERM,
   QSID_HOLD_ON_OTHER_KEY_PRESS,
   QSID_PERMISSIVE_HOLD,
   QSID_TAPPING_TERM
@@ -53,6 +54,16 @@ async function getQmkSetting(transport: Transport, qsid: number): Promise<Uint8A
  */
 export async function getTappingTerm(transport: Transport): Promise<number | null> {
   const value = await getQmkSetting(transport, QSID_TAPPING_TERM)
+  if (!value) return null
+  const ms = u16le(value, 0)
+  return ms > 0 ? ms : null
+}
+
+/**
+ * コンボの猶予時間(ms)を読む(qsid 2、u16 LE)。読めなければ(0も)null。
+ */
+export async function getComboTerm(transport: Transport): Promise<number | null> {
+  const value = await getQmkSetting(transport, QSID_COMBO_TERM)
   if (!value) return null
   const ms = u16le(value, 0)
   return ms > 0 ? ms : null

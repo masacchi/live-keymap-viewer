@@ -93,6 +93,7 @@ Vialコマンド(`0xFE`)は`msg[0]`から上書きするため照合できない
 | QMK設定の取得 | `[0xFE, 0x0A, qsid_lo, qsid_hi]` | `data[0]`=status(0が成功、知らない番号は0xFF)、値は`data[1..]`(長さは設定ごと)。長押しの判定時間(tapping term)は**qsid 7、u16 LE**。Permissive Holdは**qsid 22**、Hold On Other Key Pressは**qsid 23**(どちらも1バイトの真偽) | `vial.c:210-214`(`#ifdef QMK_SETTINGS`)、`qmk_settings.c:53,257-267`、`keyboard_comm.py:308-311`、vial-guiの`qmk_settings.json`(qsid 7は`width: 2`) |
 | Tap Danceの取得 | `[0xFE, 0x0D, 0x01, idx]` | `data[0]`=status(0が成功)、`data[1..10]` = u16 **LE** ×5 = on_tap、on_hold、on_double_tap、on_tap_hold、tapping_term | `vial.c:247-254`、`vial.h:99-100`、`tap_dance.py:16-17` |
 | コンボの取得 | `[0xFE, 0x0D, 0x03, idx]` | `data[0]`=status、`data[1..10]` = u16 **LE** ×5 = 押すキー4つ(0は使わない)と出るキー。数は`[0xFE, 0x0D, 0x00]`の`data[1]` | `vial.c:269-275`、`combo.py`、RMKの`vial.rs` 392–414行(同じ並び) |
+| コンボの猶予時間 | `[0xFE, 0x0A, 2, 0]` | `data[0]`=status、`data[1..2]` = u16 LE(ms) | `qmk_settings.c`(qsid 2 = `combo_term`)、RMKの`SettingKey::ComboTimeout` |
 
 ### マクロとコンボ
 
@@ -103,7 +104,15 @@ Vialコマンド(`0xFE`)は`msg[0]`から上書きするため照合できない
 `M(n)`があるときだけ読み、数だけのNULが揃ったら読むのをやめる(`hid/featureCommands.ts`の`getMacros`)。
 コンボは枠の数だけ1往復ずつ読み、押すキーと出るキーが入っている枠だけを持つ(`getCombos`)。
 どちらも、キーの説明(ツールチップ)・PDF・添付の`keymap.json`に出す。コンボやマクロの**動き**は
-再現しない(押したキーから、コンボが成立したかは判定しない)。
+再現しない。コンボが成立したかは、押した時刻から推測して図に出す(ARCHITECTURE.md §4)。
+
+猶予時間(構成キーがそろうまでの時間)は、使っているコンボがあるときだけ読む(`getComboTerm`)。vial-qmkも
+RMKも答え、既定は50ms(vial-qmkの`process_combo.h`の`COMBO_TERM`、RMKの`CombosConfig`)。読めないか0なら
+50msとする。数え方はファームで違う: vial-qmkは構成キーを押すたびに数え直し(`COMBO_STRICT_TIMER`を
+付けないビルド)、RMKは最初に押したキーから数える(`held_buffer`の先頭のタイムアウト)。2つのキーなら
+同じになる。コンボはどちらも長押しの判定より前に処理される(vial-qmkは`pre_process_record_quantum`、
+RMKは`process_inner`の`process_combo`)ので、長押しがまだ決まっていないLTは、そのレイヤーに入っていない
+状態のキーコードで比べる。
 
 ### 長押しの判定時間と判定のしかた
 

@@ -462,6 +462,7 @@ export default function App(): JSX.Element {
                 view={settings.overlayView}
                 chromaKey={settings.chromaKey}
                 keyHistory={settings.keyHistory}
+                showCombos={settings.showCombos}
                 theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
                 settingsFile={settingsFile}
@@ -609,6 +610,7 @@ export default function App(): JSX.Element {
                   heat={heat}
                   hand={hand}
                   onWidthRatio={overlay ? setWidthRatio : undefined}
+                  showCombos={settings.showCombos}
                 />
               </KeyboardFrame>
             ) : keyboard.status === 'connecting' || keyboard.status === 'loading' ? (

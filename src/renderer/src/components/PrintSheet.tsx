@@ -128,6 +128,7 @@ export function PrintSheet({
             snapshot={snapshot}
             engine={engine}
             layers={idle}
+            showCombos={false}
             labelMode={labelMode}
             previewLayer={0}
             layerNames={names}
@@ -201,6 +202,7 @@ export function PrintSheet({
                     snapshot={snapshot}
                     engine={engine}
                     layers={idle}
+                    showCombos={false}
                     labelMode={labelMode}
                     previewLayer={layer}
                     layerNames={names}

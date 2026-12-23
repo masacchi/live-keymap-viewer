@@ -1,5 +1,7 @@
 # Key Overrideを読んで出す / コンボが成立したら結果のキーを出す(設計)
 
+§3(コンボ)は実装済み。§2(Key Override)は見送り([ROADMAP.md](../ROADMAP.md) §4)。
+
 [ROADMAP.md](../ROADMAP.md) §3の2件。**§2と§3は別々に実装・コミットできる**(どちらが先でもよい。両方で使う
 `outputNameFor`だけは、先に実装する方が足す)。試作はしていない。
 

@@ -38,6 +38,8 @@ export interface KeyCapProps {
   pressed: boolean
   /** 押されていて、かつ長押しレイヤーが有効になっているか。 */
   holding: boolean
+  /** このキーを含むコンボが成立していれば、出るキーの名前。ふだんの文字の代わりに出す。 */
+  combo?: string
   transparent: boolean
   /** アンロックのために押すべきキーか。 */
   unlockHint: boolean
@@ -147,6 +149,31 @@ function fitMain(text: string, width: number, maxFont = Number.POSITIVE_INFINITY
   return { lines, fontSize, fits: widest(fontSize) <= room }
 }
 
+/**
+ * コンボで出るキーの名前を収める。「Ctrl+Shift+Esc」は空白が無く、字を下限まで縮めても1uから
+ * はみ出すので、収まらないときは「+」のうしろで2行に割る(長い方が一番短くなる位置で)。
+ */
+function fitComboOutput(text: string, width: number): FittedText {
+  const oneLine = fitMain(text, width, 15)
+  if (oneLine.fits) return oneLine
+  const room = width - TEXT_PADDING
+  const parts = text.split(/(?<=\+)(?=.)/)
+  let lines: string[] | null = null
+  let longest = Number.POSITIVE_INFINITY
+  for (let i = 1; i < parts.length; i++) {
+    const pair = [parts.slice(0, i).join(''), parts.slice(i).join('')]
+    const length = Math.max(...pair.map((line) => capTextWidth(line, 1)))
+    if (length < longest) {
+      longest = length
+      lines = pair
+    }
+  }
+  if (!lines) return oneLine
+  let fontSize = TWO_LINE_FONT
+  while (fontSize > MIN_FONT && longest * fontSize > room) fontSize--
+  return { lines, fontSize, fits: longest * fontSize <= room }
+}
+
 /** 補足行の文字の大きさ。幅に収まらなければ下限まで縮める。 */
 function subFontSize(text: string, width: number): number {
   const room = width - TEXT_PADDING
@@ -188,6 +215,7 @@ function KeyCapView({
   holdLayerName,
   pressed,
   holding,
+  combo,
   transparent,
   unlockHint,
   highlight = false,
@@ -208,7 +236,7 @@ function KeyCapView({
   const cy = y + height / 2
 
   // Shift中は、Shiftで入る文字を主文字の位置に大きく出し、ふだんの文字を上に退かせる
-  const swapShift = shifted && Boolean(label.shift)
+  const swapShift = combo === undefined && shifted && Boolean(label.shift)
   // styles.cssのキーキャップのクラス(Tailwindではない)なので、tailwind-mergeは通さない。
   // 効く順番はここでの並びではなくstyles.cssの並び(基本 → 種類 → 状態)で決まる
   const className = clsx('key', {
@@ -219,6 +247,7 @@ function KeyCapView({
     // レイヤーを出しているキーは、そのレイヤーの色で塗る。
     // 「いまどのキーのせいでこのレイヤーなのか」が一目で分かるように。
     'key-holding': holding,
+    'key-combo': combo !== undefined,
     'key-unlock': unlockHint,
     'key-trigger': highlight,
     'key-flash': flash,
@@ -287,6 +316,14 @@ function KeyCapView({
   const holdTitle =
     holdLayer === null ? null : namedTitle?.fits ? namedTitle : fitMain(`L${holdLayer}`, room, 13)
 
+  // 主文字(2行になることもある)と補足にして出すもの。成立したコンボは、長押し中より優先する
+  const replaced =
+    combo !== undefined
+      ? { title: fitComboOutput(combo, room), sub: messages.keyCap.combo }
+      : holding && holdTitle
+        ? { title: holdTitle, sub: holdingSub(label.main, room) }
+        : null
+
   return (
     <g
       className={className}
@@ -311,13 +348,14 @@ function KeyCapView({
       <g className="key-body">
         <rect className="cap" x={x} y={y} width={width} height={height} rx={radius} />
 
-        {holding && holdTitle ? (
+        {replaced ? (
           <>
-            <text className="main" x={cx} y={cy - 9} fontSize={holdTitle.fontSize}>
-              <Lines lines={holdTitle.lines} x={cx} fontSize={holdTitle.fontSize} />
+            <text className="main" x={cx} y={cy - 9} fontSize={replaced.title.fontSize}>
+              <Lines lines={replaced.title.lines} x={cx} fontSize={replaced.title.fontSize} />
             </text>
-            <text className="sub" x={cx} y={cy + 8}>
-              {holdingSub(label.main, room)}
+            {/* 2行のときは、2行目に重ならないように補足を下げる */}
+            <text className="sub" x={cx} y={replaced.title.lines.length > 1 ? cy + 12 : cy + 8}>
+              {replaced.sub}
             </text>
           </>
         ) : (

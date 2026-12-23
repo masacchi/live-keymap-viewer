@@ -15,6 +15,7 @@ const settings = {
   overlayHand: 'both',
   overlayView: 'keys',
   showLayerTriggers: false,
+  showCombos: true,
   tappingTerm: 200,
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,

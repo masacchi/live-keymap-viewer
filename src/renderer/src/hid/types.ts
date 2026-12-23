@@ -58,6 +58,8 @@ export interface KeyboardSnapshot {
   macros: MacroAction[][]
   /** 使っているコンボ(押すキーと出るキーが入っている枠だけ)。 */
   combos: ComboEntry[]
+  /** コンボの猶予時間(ms)。使っているコンボが無いとき(読まない)と、読めないときはnull。 */
+  comboTerm: number | null
   /** matrix stateを読めるか(vial protocolとパケットサイズの条件)。 */
   matrixTestSupported: boolean
 }

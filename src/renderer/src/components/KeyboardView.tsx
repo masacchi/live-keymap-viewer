@@ -3,7 +3,12 @@ import { type JSX, useEffect, useMemo } from 'react'
 import type { LayerEngine, LayerSnapshot } from '../engine/layerState'
 import type { KeyboardSnapshot } from '../hid/vial'
 import { decodeKeycode, MOD_SHIFT } from '../keycodes/decode'
-import { type LabelContext, type LabelMode, labelForKeycode } from '../keycodes/labels'
+import {
+  type LabelContext,
+  type LabelMode,
+  labelForKeycode,
+  outputNameFor
+} from '../keycodes/labels'
 import { holdLayerOf } from '../keycodes/tapDance'
 import { layoutEncoderStrip, viewBoxFor } from '../layout/encoderStrip'
 import { type KeyboardGeometry, keyId, shownKeys } from '../layout/geometry'
@@ -60,6 +65,8 @@ export interface KeyboardViewProps {
    * 合わせるのに使う(App)。ノブの文字は全レイヤーで数えるので、レイヤーを変えても変わらない。
    */
   onWidthRatio?: (ratio: number) => void
+  /** 成立したコンボの結果を、構成キーの中に出すか。 */
+  showCombos?: boolean
 }
 
 /** ノブの割り当て文字の大きさ(px)。styles.cssの.encoder-labelと揃える。 */
@@ -80,7 +87,8 @@ export function KeyboardView({
   flashKeys = [],
   heat,
   hand = null,
-  onWidthRatio
+  onWidthRatio,
+  showCombos = true
 }: KeyboardViewProps): JSX.Element {
   // Shiftを押しているあいだは、Shiftで入る文字の方を目立たせる
   const shifted = (layers.mods & MOD_SHIFT) !== 0
@@ -115,6 +123,19 @@ export function KeyboardView({
       },
     [labelMode, labelContext]
   )
+
+  // 物理キー(`row,col`)ごとの、成立したコンボで出るキーの名前。KeyCapには文字列で渡す
+  // (ShownComboは配列を持つので、そのまま渡すとメモ化が効かない)
+  const comboNames = useMemo(() => {
+    const names = new Map<string, string>()
+    if (!showCombos) return names
+    const outputName = outputNameFor(labelMode, labelContext)
+    for (const combo of layers.combos) {
+      const name = outputName(combo.output)
+      for (const id of combo.keys) names.set(id, name)
+    }
+    return names
+  }, [showCombos, layers.combos, labelMode, labelContext])
 
   const unlockSet = useMemo(() => new Set(unlockKeys.map((k) => keyId(k.row, k.col))), [unlockKeys])
   const flashSet = useMemo(() => new Set(flashKeys.map((k) => keyId(k.row, k.col))), [flashKeys])
@@ -249,6 +270,7 @@ export function KeyboardView({
             holdLayerName={holdLayer !== null ? layerNames[holdLayer] : undefined}
             pressed={held !== undefined}
             holding={held?.holdActive === true}
+            combo={comboNames.get(id)}
             // 押しているキーは押した瞬間の値を出しているので、透過をたどった体(薄い表示)にしない
             transparent={held ? false : resolved.transparent}
             unlockHint={unlockSet.has(id)}
