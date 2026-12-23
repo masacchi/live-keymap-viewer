@@ -57,6 +57,7 @@ describe('いまの値から変えない', () => {
       tappingTerm: 200,
       toggleShortcut: 'Ctrl+Alt+K',
       keyHeatmap: false,
+      chromaKey: 'off',
       grantedDevices: [],
       layerNames: {},
       layerColors: {}
@@ -83,6 +84,7 @@ describe('いまの値から変えない', () => {
         'tappingTerm',
         'toggleShortcut',
         'keyHeatmap',
+        'chromaKey',
         'overlayOpacity',
         'overlayAutoFade',
         'overlayFadedOpacity',

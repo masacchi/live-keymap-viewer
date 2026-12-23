@@ -69,6 +69,7 @@
     },
     "toggleShortcut": { "type": "string", "default": "Ctrl+Alt+K", "renderer": true },
     "keyHeatmap": { "type": "bool", "default": false, "renderer": true, "portable": false },
+    "chromaKey": { "type": "enum", "rust": "ChromaKey", "default": "off", "renderer": true },
     "grantedDevices": { "type": "list", "default": [], "renderer": false, "portable": false },
     "layerNames": { "type": "map", "default": {}, "renderer": false },
     "layerColors": { "type": "map", "default": {}, "renderer": false }

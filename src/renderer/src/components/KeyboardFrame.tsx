@@ -4,6 +4,9 @@
  * ベース以外のレイヤーが出ているあいだは、図全体をそのレイヤーの色で縁取り、背景にも薄く同じ色を
  * 敷く。視線がキーの上にあっても気づけるように。プレビュー中は縁を破線にして、実際の状態では
  * ないことを示す(縁の上のラベルはnoticeで渡す)。
+ *
+ * 配信向けの単色の背景では背景を敷かない(単色と混ざった色は抜けず、緑などが残る)。レイヤーは
+ * 縁とキーの色で分かる。
  */
 import type { JSX, ReactNode } from 'react'
 import { layerColor } from '../lib/theme'
@@ -12,6 +15,7 @@ export function KeyboardFrame({
   shownLayer,
   preview,
   notice,
+  flat = false,
   children
 }: {
   /** 図に出しているレイヤー。 */
@@ -20,6 +24,8 @@ export function KeyboardFrame({
   preview: boolean
   /** 縁の上に重ねるラベル。 */
   notice?: ReactNode
+  /** レイヤーの色の背景を敷かないか(単色の背景のとき)。 */
+  flat?: boolean
   children: ReactNode
 }): JSX.Element {
   const color = layerColor(shownLayer)
@@ -33,7 +39,8 @@ export function KeyboardFrame({
         // ベースレイヤーは縁を出さない(プレビューでL0を出しているときだけ破線で出す)
         borderColor: base && !preview ? 'transparent' : color,
         borderStyle: preview ? 'dashed' : 'solid',
-        backgroundColor: base ? 'transparent' : `color-mix(in srgb, ${color} 14%, transparent)`
+        backgroundColor:
+          base || flat ? 'transparent' : `color-mix(in srgb, ${color} 14%, transparent)`
       }}
     >
       {notice}

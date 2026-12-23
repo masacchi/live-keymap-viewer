@@ -86,6 +86,16 @@ pub enum OverlayView {
     Layer,
 }
 
+/// 通常ウィンドウの図の背景を、配信で抜くための単色にするか(src/shared/settings.tsのChromaKey)。
+/// 塗るのは画面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChromaKey {
+    Off,
+    Green,
+    Magenta,
+}
+
 /// オーバーレイの図を片手に切り取ったときの、ウィンドウの幅の決め方(画面から送られる。
 /// src/shared/ipc.tsのOverlayCrop)。ウィンドウの幅のうち図の部分だけをratio倍にすると、
 /// SVGの倍率が変わらず、キーの大きさが保たれる。
@@ -246,6 +256,8 @@ pub struct Settings {
     pub toggle_shortcut: String,
     /// 打鍵のヒートマップのために、キーごとに押した回数を数えるか(既定はオフ。数は画面が持つ)。
     pub key_heatmap: bool,
+    /// 通常ウィンドウの図のまわりを塗る色(src/shared/settings.tsのChromaKey)。
+    pub chroma_key: ChromaKey,
     pub granted_devices: Vec<GrantedDevice>,
     pub layer_names: BTreeMap<String, Vec<String>>,
     /// レイヤーの色の番号(UIDごとに、レイヤー番号の順。Noneは既定の色)。
@@ -431,6 +443,12 @@ pub fn sanitize(raw: &Value) -> Settings {
         tapping_term: clamp_tapping_term(value.get("tappingTerm")),
         toggle_shortcut: sanitize_shortcut(value.get("toggleShortcut")),
         key_heatmap: flag(value.get("keyHeatmap"), DEFAULT_KEY_HEATMAP),
+        chroma_key: match value.get("chromaKey").and_then(Value::as_str) {
+            Some("off") => ChromaKey::Off,
+            Some("green") => ChromaKey::Green,
+            Some("magenta") => ChromaKey::Magenta,
+            _ => DEFAULT_CHROMA_KEY,
+        },
         granted_devices: sanitize_devices(value.get("grantedDevices")),
         layer_names: sanitize_per_keyboard(value.get("layerNames"), sanitize_name_list),
         layer_colors: sanitize_per_keyboard(value.get("layerColors"), sanitize_color_list),
@@ -755,6 +773,7 @@ mod tests {
             "tappingTerm": 250,
             "toggleShortcut": "Ctrl+Shift+F9",
             "keyHeatmap": true,
+            "chromaKey": "magenta",
             "grantedDevices": [{ "vendorId": 0xE118, "productId": 1, "name": "Cornix" }],
             "layerNames": { UID: ["基本", "", "記号"] },
             "layerColors": { UID: [null, 5] }
@@ -762,6 +781,16 @@ mod tests {
         let settings = sanitize(&raw);
         // 書き出したものを読み直しても同じになる(ファイルの往復で値が変わらない)
         assert_eq!(serde_json::to_value(&settings).unwrap(), raw);
+    }
+
+    #[test]
+    fn 単色の背景は_green_magentaのほかはオフ() {
+        let key = |value: Value| sanitize(&json!({ "chromaKey": value })).chroma_key;
+        assert_eq!(Settings::default().chroma_key, ChromaKey::Off);
+        assert_eq!(key(json!("green")), ChromaKey::Green);
+        assert_eq!(key(json!("magenta")), ChromaKey::Magenta);
+        assert_eq!(key(json!("blue")), ChromaKey::Off);
+        assert_eq!(key(json!(true)), ChromaKey::Off);
     }
 
     #[test]

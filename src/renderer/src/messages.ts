@@ -272,6 +272,12 @@ export const messages = {
     reset: '既定に戻す'
   },
 
+  /** 図の背景の選択(components/ChromaKeyPicker.tsx)。 */
+  chromaKey: {
+    label: '図の背景',
+    options: { off: 'なし', green: '緑', magenta: 'マゼンタ' }
+  },
+
   settings: {
     layerNames: 'レイヤーの名前と色',
     unnamed: '名前なし',
@@ -298,6 +304,12 @@ export const messages = {
       'すりガラスのようにぼかします(Windows 11)。強さはOSが決めます。薄くしているあいだは外れます',
     blurUnsupported: 'Windows 11でだけ使えます',
     overlayPanelToo: 'オーバーレイの左上のパネルからも変えられます',
+    streaming: '配信',
+    chromaKeyHint:
+      '通常ウィンドウの図のまわりを単色にします。OBSなどでウィンドウを取り込み、上のツールバーを切り取って、クロマキーでこの色を抜きます。オーバーレイには効きません',
+    /** layersは'L3・L4'のようにつないだもの。 */
+    chromaKeyConflict: (layers: string) =>
+      `${layers}の色は背景に近く、いっしょに抜けることがあります。背景かレイヤーの色を変えるか、OBSの「類似性」を下げてください`,
     overlayViewHint:
       '「名前だけ」は、レイヤーが変わったときに番号と名前だけを短く出します。L0では何も出しません',
     overlayHandHint:
@@ -383,6 +395,7 @@ export const messages = {
       overlayBlur: '後ろの画面をぼかす',
       overlayHand: 'オーバーレイで表示する手',
       overlayView: 'オーバーレイの見せ方',
+      chromaKey: '図の背景',
       showLayerTriggers: 'レイヤーの行き方を添える',
       tappingTerm: '長押しまで',
       toggleShortcut: '切り替えのショートカット',

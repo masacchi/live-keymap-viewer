@@ -2,7 +2,7 @@
 // 生成元: src/shared/settings.source.json
 // 再生成: npm run gen:settings
 
-use super::{Bounds, LabelMode, OverlayHand, OverlayView, ThemeMode, WindowMode};
+use super::{Bounds, ChromaKey, LabelMode, OverlayHand, OverlayView, ThemeMode, WindowMode};
 
 /// ウィンドウの位置と大きさの既定(論理ピクセル)。
 pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
@@ -35,9 +35,10 @@ pub const TAPPING_TERM_MAX: f64 = 500.0;
 pub const DEFAULT_TAPPING_TERM: i64 = 200;
 pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
 pub const DEFAULT_KEY_HEATMAP: bool = false;
+pub const DEFAULT_CHROMA_KEY: ChromaKey = ChromaKey::Off;
 
 /// 画面から変えてよい項目。ほかは専用の手順で書く。
-pub const RENDERER_SETTINGS_KEYS: [&str; 12] = [
+pub const RENDERER_SETTINGS_KEYS: [&str; 13] = [
     "labelMode",
     "theme",
     "overlayOpacity",
@@ -50,6 +51,7 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 12] = [
     "tappingTerm",
     "toggleShortcut",
     "keyHeatmap",
+    "chromaKey",
 ];
 
 /// 設定を書き出すファイルに含めない項目。
@@ -79,6 +81,7 @@ pub const DEFAULTS_JSON: &str = r#"{
   "tappingTerm": 200,
   "toggleShortcut": "Ctrl+Alt+K",
   "keyHeatmap": false,
+  "chromaKey": "off",
   "grantedDevices": [],
   "layerNames": {},
   "layerColors": {}

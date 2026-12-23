@@ -588,6 +588,11 @@ body.overlay .app-shell.faded {
   }
 }
 
+/* 単色の背景(配信向け)。光のにじみは背景と混ざって抜けなくなるので出さない */
+.chroma :is(.key-pressed, .key-holding) .cap {
+  filter: none;
+}
+
 /*
  * ===== ノブ =====
  * 回したときの割り当ては、右回り(↻)を上、左回り(↺)を下に挟んで出す(音量なら「音量+」が上)。
@@ -607,6 +612,17 @@ body.overlay .app-shell.faded {
   text-anchor: middle;
   dominant-baseline: middle;
   pointer-events: none;
+}
+
+/*
+ * 単色の背景では、ノブの割り当ての文字だけが下に面を持たない。地の色で縁取り、抜いたあとに
+ * 何の上でも読めて、文字の縁に背景の色が混ざらないようにする
+ */
+.chroma .encoder-label {
+  paint-order: stroke;
+  stroke: var(--color-ground);
+  stroke-width: 4;
+  stroke-linejoin: round;
 }
 
 /*

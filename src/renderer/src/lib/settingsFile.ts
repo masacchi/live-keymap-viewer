@@ -32,6 +32,7 @@ const VALUE_TEXT: { [K in ValueKey]: (value: Settings[K]) => string } = {
   overlayBlur: onOff,
   overlayHand: (value) => messages.hand.options[value],
   overlayView: (value) => messages.overlayView.options[value],
+  chromaKey: (value) => messages.chromaKey.options[value],
   showLayerTriggers: onOff,
   tappingTerm: messages.settings.tappingTermValue,
   toggleShortcut: formatShortcut

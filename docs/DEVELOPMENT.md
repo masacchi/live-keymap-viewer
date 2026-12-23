@@ -176,6 +176,7 @@ tests/
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
   layerColors / layerColorsView               レイヤーの色の割り当てとCSS変数、色を選ぶ部品
   layerBadge / layerBadgeView                 レイヤー名だけの表示の条件と、描くもの・操作パネルで残すもの
+  chromaKey / chromaKeyView                   配信向けの単色の背景を効かせる条件・抜けやすいレイヤーの色と、設定パネル
   lightTheme / lightThemeView /               配色の切り替え(印刷中は無視すること)と、配色を選ぶ部品
   colorSchemePrint
 
@@ -422,6 +423,8 @@ L0と一致することを確かめるテストがある。
   `settings.source.json`の`LAYER_COLOR_COUNT`も、選べる色を変えるなら`lib/theme.ts`の`LAYER_COLOR_CHOICES`と
   `messages.layerColor.names`も直す。ライトの値は、白との比3以上・`ink-inverse`の文字との比4.5以上・
   押下の黄との色の差(OKLabの距離×100)10以上を保つ
+- レイヤーの色の値を変えたら、[`lib/chromaKey.ts`](../src/renderer/src/lib/chromaKey.ts)の「背景に近い色」の表も
+  計算し直す(OBSのクロマキーと同じCbCrの距離で、ダークかライトのどちらかが0.48以下になる番号)
 - クラスの組み立ては[`lib/cn.ts`](../src/renderer/src/lib/cn.ts)の`cn()`。条件つきは
   `cn('…', active && '…')`、ぶつかるクラスは後ろが勝つ。独自の文字サイズを`@theme`に足すときの
   注意も同じファイルにある

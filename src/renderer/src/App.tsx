@@ -38,6 +38,7 @@ import { MOD_SHIFT } from './keycodes/decode'
 import { keyNameFor } from './keycodes/labels'
 import { shownKeys } from './layout/geometry'
 import { effectiveOverlayHand, findHandSplit } from './layout/oneHand'
+import { chromaBackground } from './lib/chromaKey'
 import { cn } from './lib/cn'
 import { copyAsPng, svgFrom } from './lib/copyImage'
 import {
@@ -152,6 +153,11 @@ export default function App(): JSX.Element {
       status: keyboard.status,
       error: keyboard.error
     }) === 'layer'
+  // 配信向けに、図のまわりを塗る単色(通常ウィンドウだけ)
+  const chroma = chromaBackground(settings.chromaKey, overlay)
+  // 単色の上に直に置くと読めないもの・透けるものは、地の色の板に載せる
+  const onPlate = (content: JSX.Element, className: string): JSX.Element =>
+    chroma ? <div className={cn('bg-ground', className)}>{content}</div> : content
 
   // 左右に分かれたキーボードか(選択肢を出すか)。境目は物理配置から求める(layout/oneHand.ts)
   const handSplit = useMemo(() => (geometry ? findHandSplit(geometry.keys) : null), [geometry])
@@ -453,6 +459,7 @@ export default function App(): JSX.Element {
                 blurSupported={BLUR_SUPPORTED}
                 hand={handSplit ? settings.overlayHand : undefined}
                 view={settings.overlayView}
+                chromaKey={settings.chromaKey}
                 theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
                 settingsFile={settingsFile}
@@ -514,7 +521,7 @@ export default function App(): JSX.Element {
             className={
               overlay
                 ? 'overlay-body flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 pt-11'
-                : 'flex min-h-0 flex-1 flex-col gap-2 p-2 md:gap-3 md:p-4'
+                : cn('flex min-h-0 flex-1 flex-col gap-2 p-2 md:gap-3 md:p-4', chroma && 'chroma')
             }
             // 背景の板もこの中にあり(styles.cssの.overlay-body)、図と一緒に薄くなる。
             // 薄くするのは少し待ってから(レイヤーキーの短い押下でちらつかせない)。出すのも消すのも
@@ -527,7 +534,9 @@ export default function App(): JSX.Element {
                       ? `opacity 150ms ease-out ${FADE_DELAY_MS}ms`
                       : 'opacity 60ms ease-out'
                   }
-                : undefined
+                : chroma
+                  ? { backgroundColor: chroma }
+                  : undefined
             }
           >
             {heatView && (
@@ -557,13 +566,16 @@ export default function App(): JSX.Element {
               </p>
             )}
 
-            {keyboard.error && (
-              <ErrorBanner
-                message={keyboard.error}
-                reconnecting={keyboard.reconnecting}
-                onRetry={() => void keyboard.connect()}
-              />
-            )}
+            {keyboard.error &&
+              onPlate(
+                <ErrorBanner
+                  message={keyboard.error}
+                  reconnecting={keyboard.reconnecting}
+                  onRetry={() => void keyboard.connect()}
+                />,
+                // 帯の地は半透明なので、板の角も帯に合わせる(大きく丸めると、角だけ単色が透ける)
+                'rounded-lg'
+              )}
 
             {keyboard.unlock && keyboard.status === 'unlocking' && (
               <UnlockPanel
@@ -578,6 +590,7 @@ export default function App(): JSX.Element {
                 shownLayer={shownLayer}
                 preview={previewLayer !== null}
                 notice={notice}
+                flat={chroma !== null}
               >
                 <KeyboardView
                   geometry={geometry}
@@ -597,12 +610,18 @@ export default function App(): JSX.Element {
                 />
               </KeyboardFrame>
             ) : keyboard.status === 'connecting' || keyboard.status === 'loading' ? (
-              <LoadingPanel deviceLabel={keyboard.deviceLabel} progress={keyboard.loading} />
+              onPlate(
+                <LoadingPanel deviceLabel={keyboard.deviceLabel} progress={keyboard.loading} />,
+                'm-auto rounded-xl p-6'
+              )
             ) : (
-              <EmptyState
-                onConnect={() => void keyboard.connect()}
-                onMock={() => void keyboard.connectMock()}
-              />
+              onPlate(
+                <EmptyState
+                  onConnect={() => void keyboard.connect()}
+                  onMock={() => void keyboard.connectMock()}
+                />,
+                'm-auto rounded-xl p-6'
+              )
             )}
           </main>
         )}

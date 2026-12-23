@@ -18,6 +18,7 @@ const settings = {
   tappingTerm: 200,
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
+  chromaKey: 'off',
   grantedDevices: [{ vendorId: 0xe118, productId: 1, name: 'Cornix LP' }],
   layerNames: {},
   layerColors: {}

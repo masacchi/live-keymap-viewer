@@ -34,6 +34,11 @@ export type OverlayView = 'keys' | 'layer'
 /** 選ぶ順。 */
 export const OVERLAY_VIEWS = ['keys', 'layer'] as const satisfies ReadonlyArray<OverlayView>
 
+/** 通常ウィンドウの図の背景を、配信で抜くための単色にするか(lib/chromaKey.ts)。 */
+export type ChromaKey = 'off' | 'green' | 'magenta'
+/** 選ぶ順。 */
+export const CHROMA_KEYS = ['off', 'green', 'magenta'] as const satisfies ReadonlyArray<ChromaKey>
+
 export interface Bounds {
   x: number
   y: number
@@ -98,6 +103,8 @@ export interface Settings {
    * 打った順番は残さない。数はlocalStorageに持つ(lib/heatmap.ts)。
    */
   keyHeatmap: boolean
+  /** 通常ウィンドウの図のまわりを塗る、配信で抜くための色。オーバーレイには効かない。 */
+  chromaKey: ChromaKey
   /** 一度許可したHIDデバイス。次回から自動で接続する。 */
   grantedDevices: GrantedDevice[]
   /**

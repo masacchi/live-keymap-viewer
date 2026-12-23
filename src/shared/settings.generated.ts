@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tappingTerm: 200,
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
+  chromaKey: 'off',
   grantedDevices: [],
   layerNames: {},
   layerColors: {}
@@ -55,7 +56,8 @@ export const RENDERER_SETTINGS_KEYS = [
   'showLayerTriggers',
   'tappingTerm',
   'toggleShortcut',
-  'keyHeatmap'
+  'keyHeatmap',
+  'chromaKey'
 ] as const satisfies ReadonlyArray<keyof Settings>
 
 /** 設定を書き出すファイルに含めない項目(PCごとに違うものと、打鍵を数えるかどうか)。 */

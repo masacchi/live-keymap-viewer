@@ -6,6 +6,7 @@
  * - ツールバー … レイヤーの行き方を番号の横に並べるか(既定は出さない。ツールチップには出る)
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
  * - オーバーレイの見せ方・濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
+ * - 配信 … 通常ウィンドウの図の背景を、抜くための単色にする
  * - 許可したキーボード … 自動で接続するキーボードの一覧と、忘れる操作
  * - このアプリ … 版・設定の書き出しと読み込み・ログ・更新
  *
@@ -14,6 +15,7 @@
 import { type JSX, type KeyboardEvent, type ReactNode, useState } from 'react'
 import type { AppInfo } from '../../../shared/ipc'
 import {
+  type ChromaKey,
   DEFAULT_TOGGLE_SHORTCUT,
   LAYER_NAME_MAX_LENGTH,
   OVERLAY_FADED_OPACITY_MAX,
@@ -31,10 +33,12 @@ import {
 } from '../../../shared/settings'
 import type { AppUpdate } from '../hooks/useAppUpdate'
 import type { HoldMode } from '../keycodes/tapDance'
+import { chromaConflicts } from '../lib/chromaKey'
 import { cn } from '../lib/cn'
 import { formatShortcut, isModifierCode, shortcutFromKeyboardEvent } from '../lib/shortcut'
 import { type LayerColors, layerColor } from '../lib/theme'
 import { messages } from '../messages'
+import { ChromaKeyPicker } from './ChromaKeyPicker'
 import { HandPicker } from './HandPicker'
 import { LayerColorPicker } from './LayerColorPicker'
 import { OverlayViewPicker } from './OverlayViewPicker'
@@ -94,6 +98,8 @@ export interface SettingsPanelProps {
   hand?: OverlayHand
   /** オーバーレイの見せ方(設定の値)。渡さなければ欄を出さない。 */
   view?: OverlayView
+  /** 図の背景を抜くための単色(設定の値)。渡さなければ欄を出さない。 */
+  chromaKey?: ChromaKey
   /** 通常ウィンドウの配色。変えられるときだけ渡す(渡さなければ選択を出さない)。 */
   theme?: ThemeMode
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
@@ -255,6 +261,7 @@ export function SettingsPanel({
   blurSupported,
   hand,
   view,
+  chromaKey,
   theme,
   appInfo,
   settingsFile,
@@ -264,6 +271,13 @@ export function SettingsPanel({
 }: SettingsPanelProps): JSX.Element {
   /** 色の見本を開いている行。一度に1つ。 */
   const [picking, setPicking] = useState<number | null>(null)
+  const conflicts = chromaKey
+    ? chromaConflicts(
+        chromaKey,
+        layers.map(({ layer }) => layer),
+        colors
+      )
+    : []
   return (
     // 項目が増えて、既定のウィンドウの高さには収まらない。はみ出す分はパネルの中だけで流す
     <div className="max-h-[calc(100vh-4.5rem)] w-80 divide-y divide-line-soft overflow-y-auto">
@@ -508,6 +522,23 @@ export function SettingsPanel({
         )}
         <p className="text-2xs text-muted">{messages.settings.overlayPanelToo}</p>
       </Section>
+
+      {chromaKey && (
+        <Section title={messages.settings.streaming}>
+          <div className="flex items-center gap-2 text-xs text-ink">
+            <span className="w-20 shrink-0">{messages.chromaKey.label}</span>
+            <ChromaKeyPicker value={chromaKey} onChange={(next) => onChange({ chromaKey: next })} />
+          </div>
+          <p className="text-2xs text-muted">{messages.settings.chromaKeyHint}</p>
+          {conflicts.length > 0 && (
+            <p className="text-2xs text-warn">
+              {messages.settings.chromaKeyConflict(
+                conflicts.map((layer) => `L${layer}`).join('・')
+              )}
+            </p>
+          )}
+        </Section>
+      )}
 
       <Section title={messages.settings.devices}>
         {settings.grantedDevices.length > 0 ? (
