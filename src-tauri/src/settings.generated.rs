@@ -50,6 +50,15 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 11] = [
     "keyHeatmap",
 ];
 
+/// 設定を書き出すファイルに含めない項目。
+pub const LOCAL_SETTINGS_KEYS: [&str; 5] = [
+    "mode",
+    "normalBounds",
+    "overlayBounds",
+    "keyHeatmap",
+    "grantedDevices",
+];
+
 /// 既定値の全体。Settings::default()と同じことをテストで確かめる。
 #[cfg(test)]
 pub const DEFAULTS_JSON: &str = r#"{

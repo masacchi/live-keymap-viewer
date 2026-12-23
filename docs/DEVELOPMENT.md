@@ -170,6 +170,7 @@ tests/
   heatmapDetail / heatmapDetailView           レイヤーごとの数え方・左右・使っていないキー・CSVと、帯・PDFのページ
   settingsSource                              設定の既定値・範囲がいまの値のままで、元と生成物が合うこと
   settingsSourceGen                           設定の生成スクリプト。生成物が古いままのコミットを止める
+  settingsFile / settingsFileView             設定ファイルに含めない項目・読み込むと変わるところ、確かめる欄
   pollInterval / latencyStats / paintTiming   押下を読む間隔の決め方、遅れの集計、画面に出るまでの測り方
   latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
@@ -487,7 +488,11 @@ Tap Dance無しのキーボードで、読み込み → 描画 → 押下 → �
 ### 設定の項目を足す
 
 1. [`shared/settings.source.json`](../src/shared/settings.source.json)に項目を書く
-   (型・既定値・範囲・画面から変えてよいか)
+   (型・既定値・範囲・画面から変えてよいか)。PCごとに違うものと、打鍵を残すかどうかのような項目には
+   `"portable": false`を書く(設定を書き出すファイルに含めない)。書かなければ含めるので、
+   [`messages.ts`](../src/renderer/src/messages.ts)の`settingsFile.names`に項目の名前を、
+   [`lib/settingsFile.ts`](../src/renderer/src/lib/settingsFile.ts)の`VALUE_TEXT`に値の書き方を足す
+   (忘れると型検査で落ちる)
 2. `npm run gen:settings`で作り直す。生成物もコミットする
 3. [`shared/settings.ts`](../src/shared/settings.ts)の`Settings`に型と説明を足す(選択肢なら、その型も)
 4. [`src-tauri/src/settings.rs`](../src-tauri/src/settings.rs)の`Settings`と`sanitize`に足す(選択肢なら

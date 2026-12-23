@@ -357,6 +357,50 @@ export const messages = {
     }
   },
 
+  /** 設定を書き出す・読み込む(設定パネルの「このアプリ」)。 */
+  settingsFile: {
+    save: '設定を書き出す',
+    open: '設定を読み込む',
+    hint: 'レイヤー名・レイヤーの色・表示の設定を1つのファイルにします。ウィンドウの位置、許可したキーボード、打鍵の回数は含みません',
+    /**
+     * 確かめる欄に出す項目の名前。lib/settingsFile.tsがRecord<PortableSettingsKey, string>として受けるので、
+     * 設定を足したときの書き忘れは型検査で分かる。
+     */
+    names: {
+      labelMode: '表記',
+      theme: '配色',
+      overlayOpacity: 'オーバーレイの濃さ',
+      overlayAutoFade: 'L0のあいだは薄くする',
+      overlayFadedOpacity: 'L0の濃さ',
+      overlayBlur: '後ろの画面をぼかす',
+      overlayHand: 'オーバーレイで表示する手',
+      showLayerTriggers: 'レイヤーの行き方を添える',
+      tappingTerm: '長押しまで',
+      toggleShortcut: '切り替えのショートカット',
+      layerNames: 'レイヤー名',
+      layerColors: 'レイヤーの色'
+    },
+    on: 'オン',
+    off: 'オフ',
+    change: (from: string, to: string) => `${from} → ${to}`,
+    thisKeyboard: '接続中のキーボード',
+    /** ほかのキーボードは、UIDの下4桁で見分ける。 */
+    otherKeyboard: (tail: string) => `ほかのキーボード(…${tail})`,
+    layers: (layers: readonly number[]) => layers.map((layer) => `L${layer}`).join('・'),
+    review: (fileName: string) => `${fileName}を読み込むと、次のところが変わります`,
+    same: 'いまの設定と同じなので、変わるところはありません',
+    apply: '読み込む',
+    cancel: 'やめる',
+    saved: (path: string) => `設定を書き出しました(${path})`,
+    applied: '設定を読み込みました',
+    failed: '設定のファイルを扱えませんでした。詳しくはログを見てください',
+    invalid: {
+      unreadable: 'ファイルを読めませんでした。壊れているか、設定のファイルではありません',
+      format: 'このアプリの設定のファイルではありません',
+      newer: '新しい版のアプリで書き出したファイルです。アプリを更新してから読み込んでください'
+    }
+  },
+
   overlay: {
     move: 'ドラッグでウィンドウを移動',
     resize: 'ドラッグで大きさを変える',

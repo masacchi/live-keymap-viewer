@@ -31,6 +31,7 @@ import { useKeymapGuide } from './hooks/useKeymapGuide'
 import { FADE_DELAY_MS, overlayFaded, useOverlayBlurSync } from './hooks/useOverlayFade'
 import { usePreview } from './hooks/usePreview'
 import { useSettings } from './hooks/useSettings'
+import { useSettingsFile } from './hooks/useSettingsFile'
 import { useVialKeyboard } from './hooks/useVialKeyboard'
 import { MOD_SHIFT } from './keycodes/decode'
 import { keyNameFor } from './keycodes/labels'
@@ -85,6 +86,7 @@ export default function App(): JSX.Element {
     setLayerName,
     setLayerColor,
     forgetDevice,
+    replace: replaceSettings,
     canSave
   } = useSettings()
   const appUpdate = useAppUpdate()
@@ -192,6 +194,7 @@ export default function App(): JSX.Element {
   const uid = snapshot?.uid ?? null
   const names = (uid && settings.layerNames[uid]) || []
   const colors = (uid && settings.layerColors[uid]) || []
+  const settingsFile = useSettingsFile(settings, uid, replaceSettings)
 
   // 打鍵のヒートマップ。数えるのは設定でオンにしたときだけ、実機だけ(モックは数えない)
   const heatmap = useKeyHeatmap(settings.keyHeatmap, keyboard.mock ? null : uid, layers, engine)
@@ -439,6 +442,7 @@ export default function App(): JSX.Element {
                 hand={handSplit ? settings.overlayHand : undefined}
                 theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
+                settingsFile={settingsFile}
                 update={appInfo ? appUpdate.update : undefined}
                 onCheckUpdate={appUpdate.check}
                 onApplyUpdate={appUpdate.apply}

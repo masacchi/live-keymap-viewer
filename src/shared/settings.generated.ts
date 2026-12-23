@@ -55,3 +55,12 @@ export const RENDERER_SETTINGS_KEYS = [
   'toggleShortcut',
   'keyHeatmap'
 ] as const satisfies ReadonlyArray<keyof Settings>
+
+/** 設定を書き出すファイルに含めない項目(PCごとに違うものと、打鍵を数えるかどうか)。 */
+export const LOCAL_SETTINGS_KEYS = [
+  'mode',
+  'normalBounds',
+  'overlayBounds',
+  'keyHeatmap',
+  'grantedDevices'
+] as const satisfies ReadonlyArray<keyof Settings>

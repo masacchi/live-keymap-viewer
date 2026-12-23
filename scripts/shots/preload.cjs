@@ -23,6 +23,17 @@ const settings = {
 }
 const noop = () => undefined
 
+// 読み込むファイルを選んだことにする(撮るときはダイアログを出せない)
+const importedSettings = {
+  labelMode: 'us',
+  overlayOpacity: 0.6,
+  overlayBlur: true,
+  tappingTerm: 250,
+  toggleShortcut: 'Ctrl+Alt+J',
+  layerNames: { '16882930253541522617': ['', '数字', '記号'] },
+  layerColors: { 1234567: [null, 5] }
+}
+
 window.api = {
   // 撮った絵を毎回同じにするため、版とビルド時刻は決め打ちにする
   getAppInfo: async () => ({
@@ -61,6 +72,14 @@ window.api = {
   setAutostart: async (enabled) => enabled,
   exportPdf: async () => null,
   saveText: async () => null,
+  exportSettings: async () => null,
+  openSettingsFile: async () => ({
+    kind: 'ready',
+    fileName: 'live-keymap-viewer-settings-2026-01-01.json',
+    text: JSON.stringify({ settings: importedSettings }),
+    settings: { ...settings, ...importedSettings }
+  }),
+  applySettingsFile: async () => Object.assign(settings, importedSettings) && { ...settings },
   getMode: async () => mode,
   toggleMode: async () => mode,
   setOverlayBlurActive: noop,

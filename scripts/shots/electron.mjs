@@ -131,6 +131,10 @@ async function normalScenes(page) {
   await page.shot('14-settings')
   await page.js(`document.querySelector('[role=dialog] > div').scrollTop = 10000`)
   await page.shot('14b-settings-bottom')
+  await page.click('設定を読み込む')
+  await sleep(200)
+  await page.js(`document.querySelector('[role=dialog] > div').scrollTop = 10000`)
+  await page.shot('14c-settings-import')
   await page.closePopover()
 
   await page.click('US')

@@ -12,7 +12,13 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { type EventCallback, listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { AppInfo, HidCandidate, RendererApi, UpdateStatus } from '../../../shared/ipc'
+import type {
+  AppInfo,
+  HidCandidate,
+  RendererApi,
+  SettingsImport,
+  UpdateStatus
+} from '../../../shared/ipc'
 import type { GrantedDevice, Settings, WindowMode } from '../../../shared/settings'
 import {
   NativeHid,
@@ -157,6 +163,9 @@ function createApi(chooser: DeviceChooser): RendererApi {
     exportPdf: (pdf) => invoke<string | null>('pdf_export', { export: pdf }),
     saveText: (kind, fileName, text) =>
       invoke<string | null>('text_save', { kind, fileName, text }),
+    exportSettings: (fileName) => invoke<string | null>('settings_export', { fileName }),
+    openSettingsFile: () => invoke<SettingsImport | null>('settings_import_open'),
+    applySettingsFile: (text) => invoke<Settings>('settings_import_apply', { text }),
 
     getMode: () => invoke<WindowMode>('window_get_mode'),
     toggleMode: () => invoke<WindowMode>('window_toggle_mode'),

@@ -1,6 +1,6 @@
 //! 保存先を選んで書き出すところ(ダイアログと、画面が作ったテキストの書き込み)。
 //!
-//! PDF(pdf.rs)と、図のSVGなどのテキストで使う。
+//! PDF(pdf.rs)、図のSVGなどのテキスト、設定のファイル(settings_file.rs)で使う。
 
 use std::path::PathBuf;
 
@@ -56,6 +56,18 @@ pub async fn choose_save_path(
         .set_file_name(format!("{}.{extension}", safe_file_name(file_name)));
     let chosen =
         spawn_blocking(move || dialog.blocking_save_file()).await.map_err(|e| e.to_string())?;
+    chosen.map(|path| path.into_path().map_err(|e| e.to_string())).transpose()
+}
+
+/// 読むファイルを聞く。やめたらNone。choose_save_pathと同じく、待つので別のスレッドで動かす。
+pub async fn choose_open_path(
+    app: &AppHandle,
+    name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    let dialog = app.dialog().file().add_filter(name, &[extension]);
+    let chosen =
+        spawn_blocking(move || dialog.blocking_pick_file()).await.map_err(|e| e.to_string())?;
     chosen.map(|path| path.into_path().map_err(|e| e.to_string())).transpose()
 }
 

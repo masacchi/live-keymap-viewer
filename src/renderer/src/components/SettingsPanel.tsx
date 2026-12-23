@@ -7,7 +7,7 @@
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
  * - オーバーレイの濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
  * - 許可したキーボード … 自動で接続するキーボードの一覧と、忘れる操作
- * - このアプリ … 版・ログ・更新
+ * - このアプリ … 版・設定の書き出しと読み込み・ログ・更新
  *
  * 表記(JIS / US)はよく切り替えるので、ここではなくツールバーに置いたまま。
  */
@@ -36,6 +36,7 @@ import { type LayerColors, layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { HandPicker } from './HandPicker'
 import { LayerColorPicker } from './LayerColorPicker'
+import { SettingsImportReview, type SettingsImportReviewProps } from './SettingsImportReview'
 import { ThemePicker } from './ThemePicker'
 import { Button } from './ui/Button'
 import { PercentSlider, Slider } from './ui/Slider'
@@ -95,6 +96,15 @@ export interface SettingsPanelProps {
   blurSupported: boolean
   /** どのビルドが動いているか。取れていなければ欄を出さない(ブラウザで開いたとき)。 */
   appInfo?: AppInfo | null
+  /** 設定を書き出す・読み込む(hooks/useSettingsFile.ts)。渡さなければ出さない(保存できないとき)。 */
+  settingsFile?: {
+    onExport: () => void
+    onOpen: () => void
+    /** 書き出した・読めなかったなどの知らせ。 */
+    notice: string | null
+    /** 開いたファイルを確かめているあいだだけ持つ。 */
+    review: SettingsImportReviewProps | null
+  }
   /** アプリの更新(hooks/useAppUpdate.ts)。渡さなければ欄を出さない。 */
   update?: AppUpdate
   onCheckUpdate?: () => void
@@ -242,6 +252,7 @@ export function SettingsPanel({
   hand,
   theme,
   appInfo,
+  settingsFile,
   update,
   onCheckUpdate,
   onApplyUpdate
@@ -533,6 +544,25 @@ export function SettingsPanel({
             </label>
           )}
           {update && <UpdateRow update={update} onCheck={onCheckUpdate} onApply={onApplyUpdate} />}
+          {settingsFile && (
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <Button size="sm" onClick={settingsFile.onExport}>
+                  {messages.settingsFile.save}
+                </Button>
+                <Button size="sm" onClick={settingsFile.onOpen}>
+                  {messages.settingsFile.open}
+                </Button>
+              </div>
+              <p className="text-2xs text-muted">{messages.settingsFile.hint}</p>
+              {settingsFile.notice && (
+                <p role="status" className="break-all text-2xs text-ink">
+                  {settingsFile.notice}
+                </p>
+              )}
+              {settingsFile.review && <SettingsImportReview {...settingsFile.review} />}
+            </div>
+          )}
           <p className="break-all font-mono text-2xs text-muted">{appInfo.logPath}</p>
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => window.api?.openLog()}>

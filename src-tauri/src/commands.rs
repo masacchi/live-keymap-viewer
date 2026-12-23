@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tauri::async_runtime::spawn_blocking;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -28,6 +28,7 @@ use crate::settings::{
     is_granted, is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_color,
     with_layer_name,
 };
+use crate::settings_file::{self, SettingsImport};
 use crate::shortcut;
 use crate::updater::{self, UpdateStatus};
 use crate::windows::WindowManager;
@@ -77,13 +78,61 @@ pub fn settings_update(
     settings: State<'_, Arc<SettingsStore>>,
     windows: State<'_, Arc<WindowManager>>,
 ) -> Settings {
+    save_and_apply(&app, &settings, &windows, pick_renderer_patch(&patch))
+}
+
+/// 設定を保存して、ウィンドウとショートカットに反映する。
+fn save_and_apply(
+    app: &AppHandle,
+    settings: &Arc<SettingsStore>,
+    windows: &WindowManager,
+    patch: Map<String, Value>,
+) -> Settings {
     let before = settings.load().toggle_shortcut;
-    let saved = settings.save(pick_renderer_patch(&patch));
+    let saved = settings.save(patch);
     windows.apply_settings(&saved);
     if saved.toggle_shortcut != before {
-        shortcut::apply(&app, &saved.toggle_shortcut);
+        shortcut::apply(app, &saved.toggle_shortcut);
     }
     saved
+}
+
+/// 設定を、保存先を選んでファイルに書き出す。書いた場所を返す(やめたらNone)。
+#[tauri::command]
+pub async fn settings_export(app: AppHandle, file_name: String) -> Result<Option<String>, String> {
+    let Some(path) = export::choose_save_path(&app, "JSON", "json", &file_name).await? else {
+        return Ok(None);
+    };
+    let settings = app.state::<Arc<SettingsStore>>().load();
+    let file = settings_file::build(&settings, &app.package_info().version.to_string());
+    let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    std::fs::write(&path, format!("{text}\n")).map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// 設定のファイルを選んで読み、読み込んだあとの設定を返す(保存はしない)。やめたらNone。
+#[tauri::command]
+pub async fn settings_import_open(app: AppHandle) -> Result<Option<SettingsImport>, String> {
+    let Some(path) = export::choose_open_path(&app, "JSON", "json").await? else {
+        return Ok(None);
+    };
+    let current = app.state::<Arc<SettingsStore>>().load();
+    Ok(Some(settings_file::open(&path, &current)))
+}
+
+/// settings_import_openが返した文字列を、検証し直してから保存する。
+/// settings_updateと同じくasyncにしない(メインスレッドで順に処理し、画面が続けて聞く
+/// shortcut_registeredが、登録し直したあとの状態を返すように)。
+#[tauri::command]
+pub fn settings_import_apply(
+    app: AppHandle,
+    text: String,
+    settings: State<'_, Arc<SettingsStore>>,
+    windows: State<'_, Arc<WindowManager>>,
+) -> Result<Settings, String> {
+    let patch = settings_file::parse(&text, &settings.load())
+        .map_err(|reason| format!("設定のファイルを読み込めない: {reason:?}"))?;
+    Ok(save_and_apply(&app, &settings, &windows, patch))
 }
 
 /// キーマップをPDFに書き出す。保存先を選んでもらい、書き出した場所を返す(やめたらNone)。

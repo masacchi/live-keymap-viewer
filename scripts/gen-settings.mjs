@@ -1,5 +1,5 @@
 /**
- * 設定の範囲・既定値・画面から変えてよい項目を、src/shared/settings.source.jsonからTSとRustに作る。
+ * 設定の範囲・既定値・画面から変えてよい項目・設定ファイルに含めない項目を、src/shared/settings.source.jsonからTSとRustに作る。
  *
  *   npm run gen:settings
  *
@@ -20,7 +20,7 @@ const HEADER = `// 自動生成ファイル — 直接編集しないこと。
 // 再生成: npm run gen:settings
 `
 
-/** 項目の型ごとの、書ける欄(どの型にも共通のtype / default / renderer / noteのほか)。 */
+/** 項目の型ごとの、書ける欄(どの型にも共通のtype / default / renderer / portable / noteのほか)。 */
 const EXTRA_FIELDS = {
   enum: ['rust'],
   bounds: [],
@@ -78,11 +78,20 @@ function checkConstant(name, constant) {
 }
 
 function checkItem(name, item, constants) {
-  const { type, default: value, min, max, rust, renderer, note } = item
+  const { type, default: value, min, max, rust, renderer, portable, note } = item
   check(Object.hasOwn(EXTRA_FIELDS, type), name, `知らないtype「${type}」`)
-  checkFields(name, item, ['type', 'default', 'renderer', 'note', ...EXTRA_FIELDS[type]])
+  checkFields(name, item, [
+    'type',
+    'default',
+    'renderer',
+    'portable',
+    'note',
+    ...EXTRA_FIELDS[type]
+  ])
   checkNote(name, note)
   check(typeof renderer === 'boolean', name, 'rendererをtrueかfalseで書く')
+  // ほとんどの項目は含めるので、含めないときだけ書く
+  check(portable === undefined || portable === false, name, 'portableは書くならfalseだけ')
 
   switch (type) {
     case 'enum':
@@ -167,6 +176,7 @@ function generateTs(constants, items) {
     return `${note}  ${key}: ${tsValue(item)}${comma}`
   })
   const keys = items.filter(([, item]) => item.renderer).map(([key]) => `  '${key}'`)
+  const localKeys = items.filter(([, item]) => item.portable === false).map(([key]) => `  '${key}'`)
 
   const blocks = [
     HEADER,
@@ -177,6 +187,11 @@ function generateTs(constants, items) {
     `/** 画面から変えてよい項目。ほかはRustが専用の手順で書く。 */
 export const RENDERER_SETTINGS_KEYS = [
 ${keys.join(',\n')}
+] as const satisfies ReadonlyArray<keyof Settings>
+`,
+    `/** 設定を書き出すファイルに含めない項目(PCごとに違うものと、打鍵を数えるかどうか)。 */
+export const LOCAL_SETTINGS_KEYS = [
+${localKeys.join(',\n')}
 ] as const satisfies ReadonlyArray<keyof Settings>
 `
   ]
@@ -243,6 +258,9 @@ function generateRust(constants, items, source) {
     ]
   })
   const keys = items.filter(([, item]) => item.renderer).map(([key]) => `    "${key}",`)
+  const localKeys = items
+    .filter(([, item]) => item.portable === false)
+    .map(([key]) => `    "${key}",`)
   const json = items.map(([key, item]) => `  "${key}": ${rustJsonValue(item, source.constants)}`)
 
   const blocks = [
@@ -253,6 +271,11 @@ function generateRust(constants, items, source) {
     `/// 画面から変えてよい項目。ほかは専用の手順で書く。
 pub const RENDERER_SETTINGS_KEYS: [&str; ${keys.length}] = [
 ${keys.join('\n')}
+];
+`,
+    `/// 設定を書き出すファイルに含めない項目。
+pub const LOCAL_SETTINGS_KEYS: [&str; ${localKeys.length}] = [
+${localKeys.join('\n')}
 ];
 `,
     `/// 既定値の全体。Settings::default()と同じことをテストで確かめる。

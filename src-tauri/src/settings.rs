@@ -25,6 +25,7 @@ use crate::logfile;
 #[rustfmt::skip]
 #[path = "settings.generated.rs"]
 mod generated;
+pub use generated::LOCAL_SETTINGS_KEYS;
 use generated::*;
 
 pub const MIN_WINDOW_WIDTH: f64 = 420.0;
@@ -559,6 +560,16 @@ pub fn snap_bounds(bounds: Bounds, target: SnapTarget, work_areas: &[Bounds]) ->
     Bounds { x: x.max(area.x), y: y.max(area.y), width, height }
 }
 
+/// いまの設定にpatchを重ねて、検証した設定にする。
+pub fn merged(current: &Settings, patch: Map<String, Value>) -> Settings {
+    let mut raw = match serde_json::to_value(current) {
+        Ok(Value::Object(object)) => object,
+        _ => Map::new(),
+    };
+    raw.extend(patch);
+    sanitize(&Value::Object(raw))
+}
+
 /// settings.jsonの読み書き。値はメモリに持ち、ファイルにはまとめて書く。
 pub struct SettingsStore {
     path: PathBuf,
@@ -599,12 +610,7 @@ impl SettingsStore {
     pub fn save(self: &Arc<Self>, patch: Map<String, Value>) -> Settings {
         let mut state = self.state.lock().unwrap();
         let current = state.cached.get_or_insert_with(|| self.read());
-        let mut merged = match serde_json::to_value(&*current) {
-            Ok(Value::Object(object)) => object,
-            _ => Map::new(),
-        };
-        merged.extend(patch);
-        let next = sanitize(&Value::Object(merged));
+        let next = merged(current, patch);
         state.cached = Some(next.clone());
         state.unsaved = true;
         if !state.flush_scheduled {

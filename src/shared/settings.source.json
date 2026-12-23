@@ -17,11 +17,27 @@
     }
   },
   "settings": {
-    "mode": { "type": "enum", "rust": "WindowMode", "default": "normal", "renderer": false },
+    "mode": {
+      "type": "enum",
+      "rust": "WindowMode",
+      "default": "normal",
+      "renderer": false,
+      "portable": false
+    },
     "labelMode": { "type": "enum", "rust": "LabelMode", "default": "jis", "renderer": true },
     "theme": { "type": "enum", "rust": "ThemeMode", "default": "dark", "renderer": true },
-    "normalBounds": { "type": "bounds", "default": "DEFAULT_BOUNDS", "renderer": false },
-    "overlayBounds": { "type": "bounds", "default": "DEFAULT_BOUNDS", "renderer": false },
+    "normalBounds": {
+      "type": "bounds",
+      "default": "DEFAULT_BOUNDS",
+      "renderer": false,
+      "portable": false
+    },
+    "overlayBounds": {
+      "type": "bounds",
+      "default": "DEFAULT_BOUNDS",
+      "renderer": false,
+      "portable": false
+    },
     "overlayOpacity": {
       "type": "float",
       "default": 0.82,
@@ -51,8 +67,8 @@
       "note": "長押しの判定時間(ms)。範囲はQMKのTAPPING_TERMとしてふつうに使われる幅、既定はQMKの既定値。"
     },
     "toggleShortcut": { "type": "string", "default": "Ctrl+Alt+K", "renderer": true },
-    "keyHeatmap": { "type": "bool", "default": false, "renderer": true },
-    "grantedDevices": { "type": "list", "default": [], "renderer": false },
+    "keyHeatmap": { "type": "bool", "default": false, "renderer": true, "portable": false },
+    "grantedDevices": { "type": "list", "default": [], "renderer": false, "portable": false },
     "layerNames": { "type": "map", "default": {}, "renderer": false },
     "layerColors": { "type": "map", "default": {}, "renderer": false }
   }

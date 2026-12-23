@@ -1,12 +1,16 @@
 /**
- * 設定の型。**範囲・既定値・画面から変えてよい項目はsettings.source.jsonに書き**、`npm run gen:settings`で
+ * 設定の型。**範囲・既定値・画面から変えてよい項目・ファイルに含めない項目はsettings.source.jsonに書き**、`npm run gen:settings`で
  * settings.generated.tsとRustのsettings.generated.rsを作る(両方で同じ値を使うため)。
  *
  * 検証と保存はRustの側(src-tauri/src/settings.rs)。画面はRustが確認して返した値をそのまま使う。
  * 設定を足す手順はdocs/DEVELOPMENT.md「設定の項目を足す」。
  */
 
-import { DEFAULT_SETTINGS, type RENDERER_SETTINGS_KEYS } from './settings.generated'
+import {
+  DEFAULT_SETTINGS,
+  type LOCAL_SETTINGS_KEYS,
+  type RENDERER_SETTINGS_KEYS
+} from './settings.generated'
 
 // 項目を足してもここを触らずに済むように、まとめて出す
 export * from './settings.generated'
@@ -100,6 +104,8 @@ export interface Settings {
 
 export type RendererSettingsKey = (typeof RENDERER_SETTINGS_KEYS)[number]
 export type SettingsPatch = Partial<Pick<Settings, RendererSettingsKey>>
+/** 設定を書き出すファイルに含める項目。 */
+export type PortableSettingsKey = Exclude<keyof Settings, (typeof LOCAL_SETTINGS_KEYS)[number]>
 /** オーバーレイの見え方の設定(操作パネルと設定パネルの両方で変える)。 */
 export type OverlaySettings = Pick<
   Settings,

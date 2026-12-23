@@ -1,7 +1,8 @@
 /**
  * 設定(settings.json)をReactに渡す。
  *
- * 読むのは起動時の1回、変えるのはupdate(patch)の1つだけ。
+ * 読むのは起動時の1回、画面から変えるのはupdate(patch)の1つだけ(設定のファイルを読み込んだときは、
+ * Rustが保存した全体をreplaceで置き換える)。
  *
  * 変えた値はすぐ画面に出し(スライダーを動かしているあいだ待たせない)、Rust側が保存して返した
  * 設定で置き換える。範囲外の値はRust側が丸めるので、返ってきた方が正しい。スライダーを速く
@@ -20,6 +21,8 @@ export interface SettingsHandle {
   setLayerColor: (uid: string, layer: number, color: number | null) => void
   /** 一度許可したキーボードを忘れる(次の起動から自動では接続しない)。 */
   forgetDevice: (vendorId: number, productId: number) => void
+  /** Rustが保存した設定の全体に置き換える(設定のファイルを読み込んだとき)。 */
+  replace: (saved: Settings) => void
   /** 保存できるか(`window.api`がある = デスクトップ版)。ブラウザで開いたときは保存しない。 */
   canSave: boolean
 }
@@ -68,12 +71,19 @@ export function useSettings(): SettingsHandle {
     })
   }, [])
 
+  const replace = useCallback((saved: Settings) => {
+    // 先に送った変更の返事で、置き換える前の値に戻らないように
+    sent.current++
+    setSettings(saved)
+  }, [])
+
   return {
     settings,
     update,
     setLayerName,
     setLayerColor,
     forgetDevice,
+    replace,
     canSave: window.api !== undefined
   }
 }

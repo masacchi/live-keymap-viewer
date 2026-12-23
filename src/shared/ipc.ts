@@ -70,6 +70,12 @@ export interface PdfExport {
 /** 画面が作ったテキストを、保存先を選んで書く種類。拡張子はRustが決める(src-tauri/src/export.rs)。 */
 export type TextFileKind = 'svg' | 'csv'
 
+/** 選んだ設定ファイルを読んだ結果(src-tauri/src/settings_file.rsのSettingsImport)。 */
+export type SettingsImport =
+  /** settingsは、読み込んだあとの設定の全体(まだ保存していない)。textはファイルの中身。 */
+  | { kind: 'ready'; fileName: string; text: string; settings: Settings }
+  | { kind: 'invalid'; reason: 'unreadable' | 'format' | 'newer' }
+
 /** オーバーレイを寄せる先。次のモニターへは、いまのモニターの中での位置の割合を保つ。 */
 export type SnapTarget = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'next-monitor'
 
@@ -126,6 +132,12 @@ export interface RendererApi {
    * 書いた場所を返す(やめたらnull)。
    */
   saveText(kind: TextFileKind, fileName: string, text: string): Promise<string | null>
+  /** 設定を、保存先を選んでファイルに書き出す。書いた場所を返す(やめたらnull)。 */
+  exportSettings(fileName: string): Promise<string | null>
+  /** 設定のファイルを選んで読む(保存はしない)。やめたらnull。 */
+  openSettingsFile(): Promise<SettingsImport | null>
+  /** openSettingsFileのtextを検証し直して保存し、保存した設定を返す。 */
+  applySettingsFile(text: string): Promise<Settings>
 
   getMode(): Promise<WindowMode>
   toggleMode(): Promise<WindowMode>

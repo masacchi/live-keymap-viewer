@@ -6,6 +6,7 @@
 //!   poll.rs     … 押下を読み続ける決まり(間隔・変化の検出・遅れの集計)
 //!   commands.rs … 画面から呼ばれるコマンド
 //!   settings.rs … settings.jsonの検証と読み書き
+//!   settings_file.rs … 書き出す・読み込む設定ファイルの形
 //!   logfile.rs  … log.txt(実機で何が起きたかを残す)
 //!   updater.rs  … インストーラーで入れたときの更新(Velopack)
 //!   channel.rs  … 開発版かリリース版か(置き場所・更新の元を分ける)
@@ -26,6 +27,7 @@ mod logfile;
 mod pdf;
 mod poll;
 mod settings;
+mod settings_file;
 mod shortcut;
 mod tray;
 mod updater;
@@ -75,6 +77,9 @@ fn main() {
             commands::settings_set_layer_name,
             commands::settings_set_layer_color,
             commands::settings_forget_device,
+            commands::settings_export,
+            commands::settings_import_open,
+            commands::settings_import_apply,
             commands::window_get_mode,
             commands::window_toggle_mode,
             commands::window_set_overlay_blur_active,
