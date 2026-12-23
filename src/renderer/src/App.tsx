@@ -7,9 +7,10 @@
  *   usePreview      … 図のプレビュー(乗せる・固定・キーの案内)と、戻す規則
  *   useOverlayFade  … オーバーレイを薄くするかと、後ろのぼかし
  */
-import { type JSX, useCallback, useEffect, useMemo, useState } from 'react'
+import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppInfo, HidCandidate } from '../../shared/ipc'
 import { DevicePicker } from './components/DevicePicker'
+import { ImageSheet } from './components/ImageSheet'
 import { KeyboardFrame } from './components/KeyboardFrame'
 import { KeyboardView } from './components/KeyboardView'
 import { KeyFinder, RouteChips } from './components/KeyFinder'
@@ -34,8 +35,9 @@ import { useVialKeyboard } from './hooks/useVialKeyboard'
 import { MOD_SHIFT } from './keycodes/decode'
 import { effectiveOverlayHand, findHandSplit } from './layout/oneHand'
 import { cn } from './lib/cn'
+import { copyAsPng, svgFrom } from './lib/copyImage'
 import { heatLevels, totalPresses } from './lib/heatmap'
-import { buildPdfExport } from './lib/keymapExport'
+import { buildPdfExport, dateStamp, keyboardName } from './lib/keymapExport'
 import { reportError } from './lib/report'
 import { layerColorVars } from './lib/theme'
 import { messages } from './messages'
@@ -247,6 +249,53 @@ export default function App(): JSX.Element {
     }
   }
 
+  // --- 図を画像にする ---
+  // 画像にするあいだだけ、裏で図をもう1枚描く(ImageSheet)
+  const [imaging, setImaging] = useState(false)
+  const imageSheet = useRef<HTMLDivElement>(null)
+
+  /** 裏の図を描き終えてから単体のSVGにし、useに渡す。 */
+  const withImage = async (
+    use: (svg: string) => Promise<void>,
+    failure: { log: string; notice: string }
+  ): Promise<void> => {
+    setImaging(true)
+    await nextPaint()
+    try {
+      if (!imageSheet.current) throw new Error('画像にする図を描けなかった')
+      await use(svgFrom(imageSheet.current))
+    } catch (error) {
+      reportError(failure.log, String(error))
+      setExportNotice(failure.notice)
+    } finally {
+      setImaging(false)
+    }
+  }
+
+  const copyImage = (): Promise<void> =>
+    withImage(
+      async (svg) => {
+        await copyAsPng(svg)
+        setExportNotice(messages.image.copied)
+      },
+      { log: '図をコピーできなかった', notice: messages.image.copyFailed }
+    )
+
+  const saveImage = (api: NonNullable<Window['api']>): Promise<void> =>
+    withImage(
+      async (svg) => {
+        if (!snapshot) return
+        const name = keyboardName(snapshot, keyboard.deviceLabel)
+        const saved = await api.saveText(
+          'svg',
+          `${name}-L${shownLayer}-${dateStamp(new Date())}`,
+          svg
+        )
+        if (saved) setExportNotice(messages.image.saved(saved))
+      },
+      { log: 'SVGに書き出せなかった', notice: messages.image.saveFailed }
+    )
+
   const noticeLayer = lookup?.route.layer ?? previewLayer
   const notice = noticeLayer !== null && (
     <PreviewNotice
@@ -380,6 +429,14 @@ export default function App(): JSX.Element {
             edited={edited}
             onReload={() => void keyboard.reload()}
             onExportPdf={live && !printing ? () => void exportPdf() : undefined}
+            onCopyImage={live && !imaging ? () => void copyImage() : undefined}
+            onSaveImage={
+              live && !imaging && window.api
+                ? () => {
+                    if (window.api) void saveImage(window.api)
+                  }
+                : undefined
+            }
             onToggleHeatmap={
               live && heatmapData ? () => setHeatmapVisible((visible) => !visible) : undefined
             }
@@ -472,6 +529,22 @@ export default function App(): JSX.Element {
         </main>
 
         {candidates && <DevicePicker devices={candidates} onChoose={onChooseDevice} />}
+
+        {/* 画像にするあいだだけ描く。.app-shellの中に置くと、選んだレイヤーの色が効く */}
+        {imaging && ready && (
+          <ImageSheet
+            ref={imageSheet}
+            geometry={geometry}
+            snapshot={snapshot}
+            engine={engine}
+            layers={layers}
+            labelMode={settings.labelMode}
+            previewLayer={previewLayer}
+            layerNames={names}
+            highlightKeys={triggerKeys}
+            heat={heat}
+          />
+        )}
       </div>
 
       {/* PDFに書き出すときだけ描く(画面では見えず、印刷のときにアプリの画面と入れ替わる) */}

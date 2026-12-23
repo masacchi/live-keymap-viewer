@@ -54,6 +54,10 @@ export interface ToolbarProps {
   onReload: () => void
   /** キーマップをPDFに書き出す。書き出せないとき(読み込み前など)は渡さない。 */
   onExportPdf?: () => void
+  /** 図をPNGでクリップボードに入れる。できないとき(読み込み前など)は渡さない。 */
+  onCopyImage?: () => void
+  /** 図をSVGに書き出す。保存できないとき(ブラウザで開いたとき・読み込み前)は渡さず、項目を出さない。 */
+  onSaveImage?: () => void
   /** ヒートマップを図に重ねるか切り替える。数えていないときは渡さない。 */
   onToggleHeatmap?: () => void
   heatmapVisible?: boolean
@@ -88,6 +92,8 @@ export function Toolbar({
   edited = false,
   onReload,
   onExportPdf,
+  onCopyImage,
+  onSaveImage,
   onToggleHeatmap,
   heatmapVisible = false,
   onDisconnect,
@@ -157,6 +163,12 @@ export function Toolbar({
           <MenuItem onSelect={() => onExportPdf?.()} disabled={!onExportPdf}>
             {messages.deviceMenu.exportPdf}
           </MenuItem>
+          <MenuItem onSelect={() => onCopyImage?.()} disabled={!onCopyImage}>
+            {messages.deviceMenu.copyImage}
+          </MenuItem>
+          {onSaveImage && (
+            <MenuItem onSelect={onSaveImage}>{messages.deviceMenu.saveImage}</MenuItem>
+          )}
           {onToggleHeatmap && (
             <MenuItem onSelect={onToggleHeatmap}>
               {heatmapVisible ? messages.deviceMenu.hideHeatmap : messages.deviceMenu.showHeatmap}

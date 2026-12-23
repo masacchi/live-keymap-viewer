@@ -17,6 +17,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::export::{self, TextFileKind};
 use crate::hid::{HidBridge, HidDeviceInfo};
 use crate::link::{SendOptions, SendOutcome, to_message};
 use crate::logfile;
@@ -94,6 +95,18 @@ pub async fn pdf_export(
     export: pdf::PdfExport,
 ) -> Result<Option<String>, String> {
     pdf::export(app, window, export).await
+}
+
+/// 画面が作ったテキスト(図のSVGなど)を、保存先を選んで書く。書いた場所を返す(やめたらNone)。
+/// ダイアログを待つのでasyncにする(export.rs)。
+#[tauri::command]
+pub async fn text_save(
+    app: AppHandle,
+    kind: TextFileKind,
+    file_name: String,
+    text: String,
+) -> Result<Option<String>, String> {
+    export::save_text(app, kind, file_name, text).await
 }
 
 /// Windowsの起動時に自動で起動するようになっているか。

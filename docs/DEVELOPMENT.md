@@ -164,6 +164,7 @@ tests/
   otherKeyboard                               Cornix以外のキーボード(別の機種を名乗るモック)
   keyboardView / panels                       SVGの描画と部品(react-dom/serverで静的に)
   pdfExport                                   PDFに添付するkeymap.json・メタデータ・印刷用の1枚
+  keyboardImage / keyboardImageView           図を単体のSVGにする規則と、画像にするために裏で描く図
   dynamicEntries                              マクロ(Vialの形式)とコンボを読む・ほどく・説明にする
   heatmap                                     打鍵のヒートマップ(数え方・濃さ・保存)
   settingsSource                              設定の既定値・範囲がいまの値のままで、元と生成物が合うこと

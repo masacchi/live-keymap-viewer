@@ -12,12 +12,14 @@
 //!   shortcut.rs … 通常ウィンドウとオーバーレイを切り替えるショートカット
 //!   tray.rs     … タスクトレイのアイコン(オーバーレイはタスクバーに出ないので)
 //!   pdf.rs      … キーマップのPDF書き出し(WebView2の印刷 + メタデータと添付)
+//!   export.rs   … 保存先を選んで書き出す(ダイアログと、画面が作ったテキスト)
 
 // 配布ビルドでコンソールの窓を出さない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod channel;
 mod commands;
+mod export;
 mod hid;
 mod link;
 mod logfile;
@@ -61,7 +63,7 @@ fn main() {
             tray::bring_to_front(app);
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        // PDFの保存先を選ぶダイアログ(pdf.rs)
+        // 書き出すときの保存先を選ぶダイアログ(export.rs)
         .plugin(tauri_plugin_dialog::init())
         // Windowsの起動時に自動で起動する(HKCUのRunに登録する)。名前は開発版とリリース版で分け、
         // 両方入れても互いの登録を上書きしない
@@ -96,6 +98,7 @@ fn main() {
             commands::autostart_get,
             commands::autostart_set,
             commands::pdf_export,
+            commands::text_save,
             commands::update_check,
             commands::update_apply,
         ])

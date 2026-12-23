@@ -107,12 +107,12 @@ export function buildKeymapExport({
 }
 
 /** 題名やファイル名に使う名前。デバイス名、無ければ定義の名前。 */
-function keyboardName(snapshot: KeyboardSnapshot, deviceLabel: string | null): string {
+export function keyboardName(snapshot: KeyboardSnapshot, deviceLabel: string | null): string {
   return deviceLabel?.trim() || snapshot.definition.name?.trim() || 'Keyboard'
 }
 
 /** ファイル名に付ける日付(2026-09-27)。 */
-function dateStamp(date: Date): string {
+export function dateStamp(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }

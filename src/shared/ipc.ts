@@ -67,6 +67,9 @@ export interface PdfExport {
   keymapJson: string
 }
 
+/** 画面が作ったテキストを、保存先を選んで書く種類。拡張子はRustが決める(src-tauri/src/export.rs)。 */
+export type TextFileKind = 'svg' | 'csv'
+
 /** オーバーレイを寄せる先。次のモニターへは、いまのモニターの中での位置の割合を保つ。 */
 export type SnapTarget = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'next-monitor'
 
@@ -118,6 +121,11 @@ export interface RendererApi {
    * 呼ぶ前に、印刷用のレイアウト(PrintSheet)を描いておくこと。
    */
   exportPdf(pdf: PdfExport): Promise<string | null>
+  /**
+   * 画面が作ったテキストを、保存先を選んで書く。fileNameは勧めるファイル名(拡張子なし)。
+   * 書いた場所を返す(やめたらnull)。
+   */
+  saveText(kind: TextFileKind, fileName: string, text: string): Promise<string | null>
 
   getMode(): Promise<WindowMode>
   toggleMode(): Promise<WindowMode>

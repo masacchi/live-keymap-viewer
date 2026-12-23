@@ -66,9 +66,19 @@ export const messages = {
   deviceMenu: {
     reload: 'キーマップを読み直す',
     exportPdf: 'キーマップをPDFに書き出す',
+    copyImage: '図を画像でコピー',
+    saveImage: '図をSVGに書き出す',
     showHeatmap: 'ヒートマップを表示',
     hideHeatmap: 'ヒートマップを隠す',
     disconnect: '切断'
+  },
+
+  /** 図を画像でコピーする・SVGに書き出すの知らせ。 */
+  image: {
+    copied: '図をコピーしました。チャットや文書に貼り付けられます',
+    copyFailed: '図をコピーできませんでした。詳しくはログ(設定の「このアプリ」)を見てください',
+    saved: (path: string) => `SVGに書き出しました(${path})`,
+    saveFailed: 'SVGに書き出せませんでした。詳しくはログ(設定の「このアプリ」)を見てください'
   },
 
   /** ヒートマップを図に重ねているあいだ、図の上に出す帯。 */

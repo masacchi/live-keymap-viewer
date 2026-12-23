@@ -146,6 +146,7 @@ DOMにもHIDにも触らない純粋なロジックで、そのぶん単体テ�
 | | `useOverlayFade.ts` | オーバーレイを薄くするか(`overlayFaded`)と、後ろのぼかしのオン/オフ |
 | | `useAppUpdate.ts` | アプリの更新の確認と適用 |
 | `components/` | `KeyboardView.tsx` / `KeyCap.tsx` | SVGの描画。プレビュー・Shiftの強調・レイヤー名の色帯 |
+| | `ImageSheet.tsx` | 画像にするために裏で描く図(§6) |
 | | `LayerStrip.tsx` / `PreviewNotice.tsx` | ツールバーのレイヤーの一覧(行き方はツールチップ。設定で番号の横にも出せる。空は畳む)。乗せる・クリックするとプレビュー、ダブルクリックで名前 / プレビュー中のラベル |
 | | `KeyboardFrame.tsx` / `StatusViews.tsx` | 図の枠(レイヤー色の縁・プレビューの破線) / エラーの帯と未接続の画面 |
 | | `KeyFinder.tsx` | キーを探すの入力欄と一覧。選ぶとAppがそのレイヤーをプレビューし、押すキーを光らせる |
@@ -159,8 +160,10 @@ DOMにもHIDにも触らない純粋なロジックで、そのぶん単体テ�
 | (直下) | `messages.ts` | 画面に出す文言。部品や接続まわりの案内はここから引く(キーの表示名は`keycodes/labels.ts`) |
 | `lib/` | `cn.ts` / `theme.ts` / `report.ts` | Tailwindのクラスの組み立て(clsx + tailwind-merge)、JSで扱う色(レイヤーの色と、ライト / ダークの切り替え)、ログへの報告 |
 | | `paintTiming.ts` | 応答から画面に出るまでを測る |
+| | `keyboardImage.ts` / `copyImage.ts` | 図を単体のSVGにする規則(DOM無しでテストできる) / DOMを使うところ(計算済みの値・PNG・クリップボード) |
 | `mock/` | `cornix.generated.ts` | モックのデータ(.vilと実機の定義から生成) |
 | `platform/` | `tauri.ts` | Tauriで動いているときに`window.api`とHIDを用意する。**いちばん先に読み込む**(`main.tsx`) |
+| (Rust側)`src-tauri/src/` | `export.rs` | 保存先を選んで書き出す。PDF(`pdf.rs`)と、画面が作ったテキスト(図のSVG)で使う |
 
 ## 4. キーを押してから画面が変わるまで
 
@@ -282,6 +285,7 @@ stateDiagram-v2
 | **Windowsの起動時の自動起動は、OSへの登録で持つ**(`tauri-plugin-autostart`、`autostart_get` / `autostart_set`) | settings.jsonに持つと、OSの登録(HKCUのRun)と食い違ったときにどちらが正しいか分からない。登録そのものを読み書きする。名前は開発版とリリース版で分け(`channel::TITLE`)、両方入れても互いの登録を上書きしない。登録するのは動いているexeのパスで、インストーラーで入れたものは更新しても変わらない(`current`フォルダ) |
 | **配布ビルドにCSPを付ける**(`tauri.conf.json`の`security.csp`) | 画面は自分のファイルとTauriとのやり取り(`ipc:` / `http://ipc.localhost`)しか使わないので、それ以外を読み込めないようにしておく。xzの展開(`xz-decompress`)はWebAssemblyを使うので`script-src`に`'wasm-unsafe-eval'`が要る(無いと定義を展開できず接続に失敗する)。Reactの`style`はCSSOMで書くので`style-src`に`'unsafe-inline'`は要らない。Tauriは自分のスクリプトの分をCSPに足す。開発中(`devCsp: null`)は、Viteが`<style>`を差し込んで差し替えるので掛けない |
 | **PDFは画面の印刷用のレイアウトを、WebView2の「PDFに印刷」で書き出す**(`PrintSheet.tsx`、`pdf.rs`) | 図はアプリと同じ部品(`KeyboardView`)なので、見た目が画面と食い違わず、ベクターのまま残る。JSでPDFを組み立てると、日本語のキー名のために数MBのフォントを同梱することになる。配色はいつもライト(白地)で、`styles.css`がライトの色の変数を`.print-sheet`にも当てる。白地で読みやすい条件は画面と同じで、レイヤーの色もライトの値になる。メタデータとキーマップの添付は、印刷したPDFにRustで書き足す(`lopdf`)。添付はこのアプリの形式(`keymap.json`)にし、Vialの`.vil`にはしない(マクロ・コンボなどを読んでいないので、Vialで読み込むとそれらを空で上書きしかねない) |
+| **図の画像は、裏で描いた図の計算済みの値を書き写して作る**(`ImageSheet.tsx`、`lib/keyboardImage.ts`) | 画面の図は、押下や動き(`animation` / `transition`)の途中の色になり得るので、表示しない要素の中にもう1枚描く(動きが始まらず、落ち着いた色になる)。押しているキーと修飾キーは写さず、出しているレイヤー・プレビューの縁取り・ヒートマップは写す。配色は画面のまま(見えている図を貼る操作なので、色が変わると驚く)で、地の色も塗る。SVGには`getComputedStyle`で得た値を属性に書き、スタイルシートは埋め込まない(CSSの変数・`color-mix()`・クラスを読めないビューアが多い)。**キーの説明(`<title>`)は落とす**(マクロの中身や押した回数が入っていて、図には見えない)。フォントは名前だけを書く。PNGはSVGを`data:`のURLで画像として読み、canvasに図の2倍(長い辺は4096pxまで)で描いて`navigator.clipboard`に書く(CSPの`img-src`は`blob:`を許していない)。SVGの保存はRustに任せ、拡張子は画面が選べない(`export.rs`) |
 | **打鍵のヒートマップは、オンにしたときだけ回数だけを数える**(`useKeyHeatmap`、`lib/heatmap.ts`) | 押下を読めるアプリなので、打鍵を残すものは慎重に扱う。既定はオフで、数えるのはキーごとの回数だけ(順番や時刻は残さない)。数は画面のlocalStorageにキーボード(UID)ごとに持ち、10秒ごとにまとめて書く(押すたびに書くと重い。モードを切り替えるときに最後の10秒ほどを落とすことはある)。塗りは押下と同じ黄色の濃さで、CSSの「種類」に置いて押下などの状態が上に来るようにする |
 | **往復が速い接続(USB)では、押下を読む間隔を縮める**(デスクトップ版は4ms(`poll.rs`)、ブラウザは8ms(`PollInterval`)) | 押してから読むまでの待ちは平均で間隔の半分。RMKのraw HIDは1msごとの転送で往復は数msなので、4msなら待ちが平均2msになる。2msにしても縮むのは平均1msで、次のフレームを待つ分(60Hzで平均8.3ms)に埋もれ、キーボードとUSBの往来とCPUの起床が増える。ブラウザが8msなのは、1回読むごとに画面のタイマーとWebHIDを通るため。往復が10ms以下で縮め、30ms以上ですぐ戻し、戻したら2秒は縮めない。覚えている往復は上がるのが速く下がるのが遅いので、もともと揺れにくい。Bluetoothは縮めず、要求も重ねない(往復を増やさない)。Rustの間隔の待ちは`thread::sleep`(Windowsでは高精度のタイマー)。`recv_timeout`はタイマーの刻み(15.6ms)に丸められることがある。応答を待つのは`recv_timeout`でよい(届けばすぐ起きる)。ブラウザの待ちは、Windowsのタイマーの刻みで、電池のときは16ms前後になることがある(ログで分かる) |
 | **遅れは、押下が変わった窓だけ、はじめは1分ごとに5行、そのあとは10分ごとにログに残す**(`LatencyStats`) | ログは500行で古い方から消えるので、いつも1分ごとだと打ち続けた日には8時間ほどで埋まり、まれな出来事のログが流れる。値は1ms刻みの箱に数えるだけで、読むたびの仕事を増やさない(デスクトップ版はRustが同じ箱に数え、1秒ごとにまとめて送る。往復は画面とRustのあいだを含まない)。画面に出るまでは、`useLayoutEffect`(反映)→ `requestAnimationFrame` → `setTimeout(0)`(描画)で測る。押した瞬間・ファームの中・GPUから先は測れない。隠れているあいだと、1秒を超えたもの(ドラッグ中など)は捨てる |

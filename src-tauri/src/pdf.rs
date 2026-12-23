@@ -12,9 +12,9 @@ use std::path::Path;
 
 use lopdf::{Dictionary, Document, Object, Stream, StringFormat, dictionary};
 use serde::Deserialize;
-use tauri::async_runtime::spawn_blocking;
 use tauri::{AppHandle, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
+
+use crate::export::choose_save_path;
 
 /// 添付するキーマップの大きさの上限(バイト)。10レイヤーのCornixで数十KB。
 const MAX_KEYMAP_JSON: usize = 4 * 1024 * 1024;
@@ -45,16 +45,9 @@ pub async fn export(
     if export.keymap_json.len() > MAX_KEYMAP_JSON {
         return Err("キーマップが大きすぎる".into());
     }
-    let dialog = app
-        .dialog()
-        .file()
-        .add_filter("PDF", &["pdf"])
-        .set_file_name(format!("{}.pdf", safe_file_name(&export.file_name)));
-    // ダイアログはメインスレッドを止めないよう、別のスレッドで待つ
-    let chosen =
-        spawn_blocking(move || dialog.blocking_save_file()).await.map_err(|e| e.to_string())?;
-    let Some(chosen) = chosen else { return Ok(None) };
-    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    let Some(path) = choose_save_path(&app, "PDF", "pdf", &export.file_name).await? else {
+        return Ok(None);
+    };
 
     // 一時ファイルに印刷してから書き足す(選んだ場所に書きかけのファイルを残さないように)
     let printed = std::env::temp_dir().join(format!("lkv-print-{}.pdf", std::process::id()));
@@ -65,16 +58,6 @@ pub async fn export(
     let annotated = annotate(&bytes?, &export, &creator)?;
     std::fs::write(&path, annotated).map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
-}
-
-/// ファイル名に使えない文字を外す(Windowsで使えないものと、パスの区切り)。
-fn safe_file_name(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { '-' } else { c })
-        .collect();
-    let trimmed = cleaned.trim().trim_matches('.');
-    if trimmed.is_empty() { "keymap".into() } else { trimmed.chars().take(80).collect() }
 }
 
 /// PDFの文字列(テキスト)。ASCIIだけならそのまま、ほかはUTF-16BE(BOM付き)にする(PDFの決まり)。
@@ -172,6 +155,7 @@ async fn print_to_pdf(window: &WebviewWindow, path: &Path) -> Result<(), String>
     use std::sync::mpsc;
     use std::time::Duration;
 
+    use tauri::async_runtime::spawn_blocking;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_PRINT_ORIENTATION_LANDSCAPE, ICoreWebView2_7, ICoreWebView2Environment6,
     };
@@ -320,11 +304,5 @@ mod tests {
             .unwrap_or_else(|_| stream.as_stream().unwrap().content.clone());
         assert_eq!(content, export().keymap_json.as_bytes());
         assert!(catalog.get(b"AF").is_ok());
-    }
-
-    #[test]
-    fn ファイル名に使えない文字を外す() {
-        assert_eq!(safe_file_name("Cornix/LP: キーマップ?"), "Cornix-LP- キーマップ-");
-        assert_eq!(safe_file_name("  "), "keymap");
     }
 }
