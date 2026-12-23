@@ -6,7 +6,7 @@
  * - ツールバー … レイヤーの行き方を番号の横に並べるか(既定は出さない。ツールチップには出る)
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
  * - オーバーレイの見せ方・濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
- * - 配信 … 通常ウィンドウの図の背景を、抜くための単色にする
+ * - 配信 … 通常ウィンドウの図の背景を抜くための単色にする・押したキーの履歴を出す
  * - 許可したキーボード … 自動で接続するキーボードの一覧と、忘れる操作
  * - このアプリ … 版・設定の書き出しと読み込み・ログ・更新
  *
@@ -100,6 +100,8 @@ export interface SettingsPanelProps {
   view?: OverlayView
   /** 図の背景を抜くための単色(設定の値)。渡さなければ欄を出さない。 */
   chromaKey?: ChromaKey
+  /** 押したキーの履歴を出すか(設定の値)。渡さなければ欄を出さない。 */
+  keyHistory?: boolean
   /** 通常ウィンドウの配色。変えられるときだけ渡す(渡さなければ選択を出さない)。 */
   theme?: ThemeMode
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
@@ -262,6 +264,7 @@ export function SettingsPanel({
   hand,
   view,
   chromaKey,
+  keyHistory,
   theme,
   appInfo,
   settingsFile,
@@ -523,19 +526,42 @@ export function SettingsPanel({
         <p className="text-2xs text-muted">{messages.settings.overlayPanelToo}</p>
       </Section>
 
-      {chromaKey && (
+      {(chromaKey || keyHistory !== undefined) && (
         <Section title={messages.settings.streaming}>
-          <div className="flex items-center gap-2 text-xs text-ink">
-            <span className="w-20 shrink-0">{messages.chromaKey.label}</span>
-            <ChromaKeyPicker value={chromaKey} onChange={(next) => onChange({ chromaKey: next })} />
-          </div>
-          <p className="text-2xs text-muted">{messages.settings.chromaKeyHint}</p>
-          {conflicts.length > 0 && (
-            <p className="text-2xs text-warn">
-              {messages.settings.chromaKeyConflict(
-                conflicts.map((layer) => `L${layer}`).join('・')
+          {chromaKey && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs text-ink">
+                <span className="w-20 shrink-0">{messages.chromaKey.label}</span>
+                <ChromaKeyPicker
+                  value={chromaKey}
+                  onChange={(next) => onChange({ chromaKey: next })}
+                />
+              </div>
+              <p className="text-2xs text-muted">{messages.settings.chromaKeyHint}</p>
+              {conflicts.length > 0 && (
+                <p className="text-2xs text-warn">
+                  {messages.settings.chromaKeyConflict(
+                    conflicts.map((layer) => `L${layer}`).join('・')
+                  )}
+                </p>
               )}
-            </p>
+            </div>
+          )}
+          {keyHistory !== undefined && (
+            <label className="flex items-start gap-2 text-xs text-ink">
+              <input
+                type="checkbox"
+                checked={keyHistory}
+                onChange={(event) => onChange({ keyHistory: event.target.checked })}
+                className="mt-0.5 accent-ink"
+              />
+              <span>
+                {messages.settings.keyHistory}
+                <span className="block text-2xs text-muted">
+                  {messages.settings.keyHistoryHint}
+                </span>
+              </span>
+            </label>
           )}
         </Section>
       )}

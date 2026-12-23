@@ -12,7 +12,7 @@ const settings = (patch: Partial<Settings> = {}): Settings => ({ ...DEFAULT_SETT
 describe('ファイルに含めない項目', () => {
   it('PCごとに違うものと、打鍵を数えるかどうか', () => {
     expect([...LOCAL_SETTINGS_KEYS].sort()).toEqual(
-      ['mode', 'normalBounds', 'overlayBounds', 'keyHeatmap', 'grantedDevices'].sort()
+      ['mode', 'normalBounds', 'overlayBounds', 'keyHeatmap', 'keyHistory', 'grantedDevices'].sort()
     )
   })
 

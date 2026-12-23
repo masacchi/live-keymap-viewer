@@ -258,6 +258,9 @@ pub struct Settings {
     pub key_heatmap: bool,
     /// 通常ウィンドウの図のまわりを塗る色(src/shared/settings.tsのChromaKey)。
     pub chroma_key: ChromaKey,
+    /// 通常ウィンドウに、直前に押したキーを出すか(src/shared/settings.tsのkeyHistory)。
+    /// 持つのはオン/オフだけで、押したキーは画面も保存しない。
+    pub key_history: bool,
     pub granted_devices: Vec<GrantedDevice>,
     pub layer_names: BTreeMap<String, Vec<String>>,
     /// レイヤーの色の番号(UIDごとに、レイヤー番号の順。Noneは既定の色)。
@@ -449,6 +452,7 @@ pub fn sanitize(raw: &Value) -> Settings {
             Some("magenta") => ChromaKey::Magenta,
             _ => DEFAULT_CHROMA_KEY,
         },
+        key_history: flag(value.get("keyHistory"), DEFAULT_KEY_HISTORY),
         granted_devices: sanitize_devices(value.get("grantedDevices")),
         layer_names: sanitize_per_keyboard(value.get("layerNames"), sanitize_name_list),
         layer_colors: sanitize_per_keyboard(value.get("layerColors"), sanitize_color_list),
@@ -774,6 +778,7 @@ mod tests {
             "toggleShortcut": "Ctrl+Shift+F9",
             "keyHeatmap": true,
             "chromaKey": "magenta",
+            "keyHistory": true,
             "grantedDevices": [{ "vendorId": 0xE118, "productId": 1, "name": "Cornix" }],
             "layerNames": { UID: ["基本", "", "記号"] },
             "layerColors": { UID: [null, 5] }
@@ -791,6 +796,14 @@ mod tests {
         assert_eq!(key(json!("magenta")), ChromaKey::Magenta);
         assert_eq!(key(json!("blue")), ChromaKey::Off);
         assert_eq!(key(json!(true)), ChromaKey::Off);
+    }
+
+    #[test]
+    fn 押したキーの履歴は既定でオフ() {
+        let on = |value: Value| sanitize(&json!({ "keyHistory": value })).key_history;
+        assert!(!Settings::default().key_history);
+        assert!(on(json!(true)));
+        assert!(!on(json!("true")));
     }
 
     #[test]

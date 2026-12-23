@@ -19,6 +19,7 @@ const settings = {
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
   chromaKey: 'off',
+  keyHistory: false,
   grantedDevices: [{ vendorId: 0xe118, productId: 1, name: 'Cornix LP' }],
   layerNames: {},
   layerColors: {}

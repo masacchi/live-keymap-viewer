@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
   chromaKey: 'off',
+  // もらった設定のファイルを読み込むだけで、打ったキーが画面に出始めないように、ファイルに含めない。
+  keyHistory: false,
   grantedDevices: [],
   layerNames: {},
   layerColors: {}
@@ -57,7 +59,8 @@ export const RENDERER_SETTINGS_KEYS = [
   'tappingTerm',
   'toggleShortcut',
   'keyHeatmap',
-  'chromaKey'
+  'chromaKey',
+  'keyHistory'
 ] as const satisfies ReadonlyArray<keyof Settings>
 
 /** 設定を書き出すファイルに含めない項目(PCごとに違うものと、打鍵を数えるかどうか)。 */
@@ -66,5 +69,6 @@ export const LOCAL_SETTINGS_KEYS = [
   'normalBounds',
   'overlayBounds',
   'keyHeatmap',
+  'keyHistory',
   'grantedDevices'
 ] as const satisfies ReadonlyArray<keyof Settings>

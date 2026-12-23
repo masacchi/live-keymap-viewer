@@ -278,6 +278,9 @@ export const messages = {
     options: { off: 'なし', green: '緑', magenta: 'マゼンタ' }
   },
 
+  /** 押したキーの履歴の行(components/KeyHistory.tsx)。 */
+  keyHistory: { label: '押したキーの履歴', paused: '停止中', start: '流す', stop: '止める' },
+
   settings: {
     layerNames: 'レイヤーの名前と色',
     unnamed: '名前なし',
@@ -307,6 +310,9 @@ export const messages = {
     streaming: '配信',
     chromaKeyHint:
       '通常ウィンドウの図のまわりを単色にします。OBSなどでウィンドウを取り込み、上のツールバーを切り取って、クロマキーでこの色を抜きます。オーバーレイには効きません',
+    keyHistory: '押したキーの履歴を出す',
+    keyHistoryHint:
+      '通常ウィンドウの図の下に、直前に押したキーを5個まで、3秒ずつ出します。画面に出すだけで、保存しません。いつも止まった状態で始まるので、「流す」をクリックしてください。パスワードを打つ前には「止める」をクリックしてください',
     /** layersは'L3・L4'のようにつないだもの。 */
     chromaKeyConflict: (layers: string) =>
       `${layers}の色は背景に近く、いっしょに抜けることがあります。背景かレイヤーの色を変えるか、OBSの「類似性」を下げてください`,

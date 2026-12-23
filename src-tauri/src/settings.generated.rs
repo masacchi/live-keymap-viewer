@@ -36,9 +36,11 @@ pub const DEFAULT_TAPPING_TERM: i64 = 200;
 pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
 pub const DEFAULT_KEY_HEATMAP: bool = false;
 pub const DEFAULT_CHROMA_KEY: ChromaKey = ChromaKey::Off;
+/// もらった設定のファイルを読み込むだけで、打ったキーが画面に出始めないように、ファイルに含めない。
+pub const DEFAULT_KEY_HISTORY: bool = false;
 
 /// 画面から変えてよい項目。ほかは専用の手順で書く。
-pub const RENDERER_SETTINGS_KEYS: [&str; 13] = [
+pub const RENDERER_SETTINGS_KEYS: [&str; 14] = [
     "labelMode",
     "theme",
     "overlayOpacity",
@@ -52,14 +54,16 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 13] = [
     "toggleShortcut",
     "keyHeatmap",
     "chromaKey",
+    "keyHistory",
 ];
 
 /// 設定を書き出すファイルに含めない項目。
-pub const LOCAL_SETTINGS_KEYS: [&str; 5] = [
+pub const LOCAL_SETTINGS_KEYS: [&str; 6] = [
     "mode",
     "normalBounds",
     "overlayBounds",
     "keyHeatmap",
+    "keyHistory",
     "grantedDevices",
 ];
 
@@ -82,6 +86,7 @@ pub const DEFAULTS_JSON: &str = r#"{
   "toggleShortcut": "Ctrl+Alt+K",
   "keyHeatmap": false,
   "chromaKey": "off",
+  "keyHistory": false,
   "grantedDevices": [],
   "layerNames": {},
   "layerColors": {}

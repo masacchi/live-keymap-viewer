@@ -70,6 +70,13 @@
     "toggleShortcut": { "type": "string", "default": "Ctrl+Alt+K", "renderer": true },
     "keyHeatmap": { "type": "bool", "default": false, "renderer": true, "portable": false },
     "chromaKey": { "type": "enum", "rust": "ChromaKey", "default": "off", "renderer": true },
+    "keyHistory": {
+      "type": "bool",
+      "default": false,
+      "renderer": true,
+      "portable": false,
+      "note": "もらった設定のファイルを読み込むだけで、打ったキーが画面に出始めないように、ファイルに含めない。"
+    },
     "grantedDevices": { "type": "list", "default": [], "renderer": false, "portable": false },
     "layerNames": { "type": "map", "default": {}, "renderer": false },
     "layerColors": { "type": "map", "default": {}, "renderer": false }

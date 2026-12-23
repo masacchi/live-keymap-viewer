@@ -105,6 +105,11 @@ export interface Settings {
   keyHeatmap: boolean
   /** 通常ウィンドウの図のまわりを塗る、配信で抜くための色。オーバーレイには効かない。 */
   chromaKey: ChromaKey
+  /**
+   * 通常ウィンドウの図の下に、直前に押したキーを数個だけ出すか(既定はオフ。lib/keyHistory.ts)。
+   * オンにしても止まった状態で始まり、保存するのはこのオン/オフだけ。
+   */
+  keyHistory: boolean
   /** 一度許可したHIDデバイス。次回から自動で接続する。 */
   grantedDevices: GrantedDevice[]
   /**

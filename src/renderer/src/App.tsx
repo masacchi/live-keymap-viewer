@@ -15,6 +15,7 @@ import { ImageSheet } from './components/ImageSheet'
 import { KeyboardFrame } from './components/KeyboardFrame'
 import { KeyboardView } from './components/KeyboardView'
 import { KeyFinder, RouteChips } from './components/KeyFinder'
+import { KeyHistoryRow } from './components/KeyHistory'
 import { LayerBadge } from './components/LayerBadge'
 import { LayerStrip } from './components/LayerStrip'
 import { LoadingPanel } from './components/LoadingPanel'
@@ -460,6 +461,7 @@ export default function App(): JSX.Element {
                 hand={handSplit ? settings.overlayHand : undefined}
                 view={settings.overlayView}
                 chromaKey={settings.chromaKey}
+                keyHistory={settings.keyHistory}
                 theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
                 settingsFile={settingsFile}
@@ -622,6 +624,16 @@ export default function App(): JSX.Element {
                 />,
                 'm-auto rounded-xl p-6'
               )
+            )}
+
+            {/* 押下を読んでいるあいだだけ置く。切れた・アンロックのときに外れるので、戻ると止まった状態になる */}
+            {settings.keyHistory && !overlay && ready && keyboard.status === 'ready' && (
+              <KeyHistoryRow
+                layers={layers}
+                engine={engine}
+                labelMode={settings.labelMode}
+                labelContext={guide.labelContext}
+              />
             )}
           </main>
         )}

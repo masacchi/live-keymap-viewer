@@ -177,6 +177,7 @@ tests/
   layerColors / layerColorsView               レイヤーの色の割り当てとCSS変数、色を選ぶ部品
   layerBadge / layerBadgeView                 レイヤー名だけの表示の条件と、描くもの・操作パネルで残すもの
   chromaKey / chromaKeyView                   配信向けの単色の背景を効かせる条件・抜けやすいレイヤーの色と、設定パネル
+  keyHistory / keyHistoryView                 押したキーの履歴の規則(何を1件とするか・数と時間)と、行と設定パネル
   lightTheme / lightThemeView /               配色の切り替え(印刷中は無視すること)と、配色を選ぶ部品
   colorSchemePrint
 
@@ -496,7 +497,7 @@ Tap Dance無しのキーボードで、読み込み → 描画 → 押下 → �
    `"portable": false`を書く(設定を書き出すファイルに含めない)。書かなければ含めるので、
    [`messages.ts`](../src/renderer/src/messages.ts)の`settingsFile.names`に項目の名前を、
    [`lib/settingsFile.ts`](../src/renderer/src/lib/settingsFile.ts)の`VALUE_TEXT`に値の書き方を足す
-   (忘れると型検査で落ちる)
+   (忘れると型検査で落ちる)。`"portable": false`にしたら、`tests/settingsFile.test.ts`の含めない項目の一覧に足す
 2. `npm run gen:settings`で作り直す。生成物もコミットする
 3. [`shared/settings.ts`](../src/shared/settings.ts)の`Settings`に型と説明を足す(選択肢なら、その型も)
 4. [`src-tauri/src/settings.rs`](../src-tauri/src/settings.rs)の`Settings`と`sanitize`に足す(選択肢なら
