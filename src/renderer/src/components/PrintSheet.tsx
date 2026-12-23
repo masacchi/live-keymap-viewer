@@ -17,7 +17,7 @@ import type { KeymapGuide } from '../hooks/useKeymapGuide'
 import { formatCombo, formatMacro } from '../keycodes/dynamicEntries'
 import { keyNameFor, type LabelMode } from '../keycodes/labels'
 import type { KeyboardGeometry } from '../layout/geometry'
-import { layerColor } from '../lib/theme'
+import { type LayerColors, layerColor, layerColorVars } from '../lib/theme'
 import { messages } from '../messages'
 import { KeyboardView } from './KeyboardView'
 import { RouteChips } from './KeyFinder'
@@ -32,6 +32,8 @@ export interface PrintSheetProps {
   labelMode: LabelMode
   /** レイヤー名(番号順、''は名前なし)。 */
   names: readonly string[]
+  /** 選んだレイヤーの色。 */
+  colors?: LayerColors
   /** ページの上に出す、キーボードの名前。 */
   keyboardName: string
   appVersion: string
@@ -44,6 +46,7 @@ export function PrintSheet({
   guide,
   labelMode,
   names,
+  colors = [],
   keyboardName,
   appVersion,
   printedAt
@@ -90,7 +93,8 @@ export function PrintSheet({
   )
 
   return (
-    <div className="print-sheet" aria-hidden>
+    // 色の割り当ては.print-sheet自身に付ける。画面の側(.app-shell)は兄弟の要素で、引き継げないため
+    <div className="print-sheet" style={layerColorVars(colors)} aria-hidden>
       {pages.map((page, index) => (
         <section key={page[0].layer} className="print-page">
           {header(index + 1)}

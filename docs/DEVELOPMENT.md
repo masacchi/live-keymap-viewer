@@ -171,6 +171,7 @@ tests/
   pollInterval / latencyStats / paintTiming   押下を読む間隔の決め方、遅れの集計、画面に出るまでの測り方
   latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
+  layerColors / layerColorsView               レイヤーの色の割り当てとCSS変数、色を選ぶ部品
 
 src-tauri/src/*.rsの#[cfg(test)]              設定の検証・画面外からの復帰・ログの時刻など
                                               (npm run check:rustで動く)。link.rs / poll.rsは、キュー・
@@ -406,6 +407,10 @@ L0と一致することを確かめるテストがある。
   Tailwindの既定色(`bg-rose-500`など)は直に書かない
 - レイヤー色は番号で決まるのでクラスにできない。[`lib/theme.ts`](../src/renderer/src/lib/theme.ts)の
   `layerColor(n)`をstyleに渡す
+- レイヤーの色を足す・変えるときは、`styles.css`の`--layer-palette-N`を直す(`--color-layer-N`はそれを指すだけ)。
+  **番号の意味は変えない**(選んだ色を番号でsettings.jsonに保存している)。数を増やすなら
+  `settings.source.json`の`LAYER_COLOR_COUNT`も、選べる色を変えるなら`lib/theme.ts`の`LAYER_COLOR_CHOICES`と
+  `messages.layerColor.names`も直す
 - クラスの組み立ては[`lib/cn.ts`](../src/renderer/src/lib/cn.ts)の`cn()`。条件つきは
   `cn('…', active && '…')`、ぶつかるクラスは後ろが勝つ。独自の文字サイズを`@theme`に足すときの
   注意も同じファイルにある

@@ -226,6 +226,8 @@ pub struct Settings {
     pub key_heatmap: bool,
     pub granted_devices: Vec<GrantedDevice>,
     pub layer_names: BTreeMap<String, Vec<String>>,
+    /// レイヤーの色の番号(UIDごとに、レイヤー番号の順。Noneは既定の色)。
+    pub layer_colors: BTreeMap<String, Vec<Option<u8>>>,
 }
 
 impl Default for Settings {
@@ -309,7 +311,7 @@ fn sanitize_devices(value: Option<&Value>) -> Vec<GrantedDevice> {
         .collect()
 }
 
-/// キーボードのUID(64ビットの10進数)か。layerNamesのキーにはこれしか使わない。
+/// キーボードのUID(64ビットの10進数)か。layerNamesとlayerColorsのキーにはこれしか使わない。
 pub fn is_keyboard_uid(value: &str) -> bool {
     (1..=20).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_digit())
 }
@@ -332,14 +334,35 @@ fn sanitize_name_list(value: &Value) -> Option<Vec<String>> {
     (!names.is_empty()).then_some(names)
 }
 
-fn sanitize_layer_names(value: Option<&Value>) -> BTreeMap<String, Vec<String>> {
+/// 色の番号を1つ整える。用意していない番号は「選んでいない」にする。
+/// 画面で選べる色より広く受け付ける(ほかの番号も既定で出ている色なので、手で書いて使える)。
+fn sanitize_layer_color(value: &Value) -> Option<u8> {
+    let color = value.as_u64().filter(|&color| color < LAYER_COLOR_COUNT as u64)?;
+    u8::try_from(color).ok()
+}
+
+/// キーボード1台ぶんの色の並びを整える。末尾の「選んでいない」は落とす。何も残らなければNone。
+fn sanitize_color_list(value: &Value) -> Option<Vec<Option<u8>>> {
+    let mut colors: Vec<Option<u8>> =
+        value.as_array()?.iter().take(MAX_LAYERS).map(sanitize_layer_color).collect();
+    while colors.last().is_some_and(Option::is_none) {
+        colors.pop();
+    }
+    (!colors.is_empty()).then_some(colors)
+}
+
+/// UIDごとの表を整える。レイヤー名と色で共用する。
+fn sanitize_per_keyboard<T>(
+    value: Option<&Value>,
+    list: fn(&Value) -> Option<Vec<T>>,
+) -> BTreeMap<String, Vec<T>> {
     let Some(object) = value.and_then(Value::as_object) else {
         return BTreeMap::new();
     };
     object
         .iter()
         .filter(|(uid, _)| is_keyboard_uid(uid))
-        .filter_map(|(uid, list)| Some((uid.clone(), sanitize_name_list(list)?)))
+        .filter_map(|(uid, value)| Some((uid.clone(), list(value)?)))
         .collect()
 }
 
@@ -376,7 +399,8 @@ pub fn sanitize(raw: &Value) -> Settings {
         toggle_shortcut: sanitize_shortcut(value.get("toggleShortcut")),
         key_heatmap: flag(value.get("keyHeatmap"), DEFAULT_KEY_HEATMAP),
         granted_devices: sanitize_devices(value.get("grantedDevices")),
-        layer_names: sanitize_layer_names(value.get("layerNames")),
+        layer_names: sanitize_per_keyboard(value.get("layerNames"), sanitize_name_list),
+        layer_colors: sanitize_per_keyboard(value.get("layerColors"), sanitize_color_list),
     }
 }
 
@@ -406,6 +430,26 @@ pub fn with_layer_name(
     list[layer] = name.to_owned();
     let mut next = all.clone();
     match sanitize_name_list(&json!(list)) {
+        Some(cleaned) => next.insert(uid.to_owned(), cleaned),
+        None => next.remove(uid),
+    };
+    next
+}
+
+/// 1つのレイヤーの色を変えたlayerColorsを返す(元は変えない)。Noneで既定に戻す。
+pub fn with_layer_color(
+    all: &BTreeMap<String, Vec<Option<u8>>>,
+    uid: &str,
+    layer: usize,
+    color: Option<i64>,
+) -> BTreeMap<String, Vec<Option<u8>>> {
+    let mut list = all.get(uid).cloned().unwrap_or_default();
+    if list.len() <= layer {
+        list.resize(layer + 1, None);
+    }
+    list[layer] = color.and_then(|color| u8::try_from(color).ok());
+    let mut next = all.clone();
+    match sanitize_color_list(&json!(list)) {
         Some(cleaned) => next.insert(uid.to_owned(), cleaned),
         None => next.remove(uid),
     };
@@ -672,7 +716,8 @@ mod tests {
             "toggleShortcut": "Ctrl+Shift+F9",
             "keyHeatmap": true,
             "grantedDevices": [{ "vendorId": 0xE118, "productId": 1, "name": "Cornix" }],
-            "layerNames": { UID: ["基本", "", "記号"] }
+            "layerNames": { UID: ["基本", "", "記号"] },
+            "layerColors": { UID: [null, 5] }
         });
         let settings = sanitize(&raw);
         // 書き出したものを読み直しても同じになる(ファイルの往復で値が変わらない)
@@ -915,6 +960,33 @@ mod tests {
         assert_eq!(named[UID], vec!["", "", "記号"]);
         assert_eq!(with_layer_name(&named, UID, 0, "基本")[UID], vec!["基本", "", "記号"]);
         assert!(with_layer_name(&named, UID, 2, "  ").is_empty());
+    }
+
+    #[test]
+    fn レイヤーの色を整える() {
+        let settings = sanitize(&json!({
+            "layerColors": { UID: [null, 5, 10, -1, "3", 2.5, 0, null], "not-a-uid": [1], "123": [null] }
+        }));
+        assert_eq!(settings.layer_colors.len(), 1);
+        assert_eq!(
+            settings.layer_colors[UID],
+            vec![None, Some(5), None, None, None, None, Some(0)]
+        );
+    }
+
+    #[test]
+    fn レイヤーの色を選び_既定に戻す() {
+        let picked = with_layer_color(&BTreeMap::new(), UID, 2, Some(5));
+        assert_eq!(picked[UID], vec![None, None, Some(5)]);
+        assert_eq!(with_layer_color(&picked, UID, 0, Some(0))[UID], vec![Some(0), None, Some(5)]);
+        // 用意していない番号は、選んでいないのと同じ
+        assert!(with_layer_color(&picked, UID, 2, Some(10)).is_empty());
+        assert!(with_layer_color(&picked, UID, 2, None).is_empty());
+    }
+
+    #[test]
+    fn レイヤーの色は_画面から表ごと書き換えられない() {
+        assert!(pick_renderer_patch(&json!({ "layerColors": { UID: [1] } })).is_empty());
     }
 
     #[test]

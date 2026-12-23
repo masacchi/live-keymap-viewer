@@ -8,6 +8,8 @@ use super::{Bounds, LabelMode, OverlayHand, WindowMode};
 pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
 /// レイヤー名の長さの上限(文字数)。ツールバーやキーの色帯に収まるように。
 pub const LAYER_NAME_MAX_LENGTH: usize = 12;
+/// 用意しているレイヤーの色の数(styles.cssの--layer-palette-N)。番号の意味は変えない(保存してあるため)。
+pub const LAYER_COLOR_COUNT: usize = 10;
 
 pub const DEFAULT_MODE: WindowMode = WindowMode::Normal;
 pub const DEFAULT_LABEL_MODE: LabelMode = LabelMode::Jis;
@@ -63,5 +65,6 @@ pub const DEFAULTS_JSON: &str = r#"{
   "toggleShortcut": "Ctrl+Alt+K",
   "keyHeatmap": false,
   "grantedDevices": [],
-  "layerNames": {}
+  "layerNames": {},
+  "layerColors": {}
 }"#;

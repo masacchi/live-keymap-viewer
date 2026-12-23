@@ -24,7 +24,8 @@ use crate::pdf;
 use crate::poll::{PollEvent, PollSpec};
 use crate::settings::{
     GrantedDevice, MAX_LAYERS, OverlayCrop, Settings, SettingsStore, SnapTarget, WindowMode,
-    is_granted, is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_name,
+    is_granted, is_keyboard_uid, patch, pick_renderer_patch, remembered_name, with_layer_color,
+    with_layer_name,
 };
 use crate::shortcut;
 use crate::updater::{self, UpdateStatus};
@@ -136,6 +137,26 @@ pub fn settings_set_layer_name(
     let names = layer_names.get(&uid).cloned().unwrap_or_default();
     settings.save(patch("layerNames", json!(layer_names)));
     names
+}
+
+#[tauri::command]
+pub fn settings_set_layer_color(
+    uid: String,
+    layer: i64,
+    color: Option<i64>,
+    settings: State<'_, Arc<SettingsStore>>,
+) -> Vec<Option<u8>> {
+    if !is_keyboard_uid(&uid) {
+        return Vec::new();
+    }
+    let current = settings.load().layer_colors;
+    let Some(layer) = usize::try_from(layer).ok().filter(|&l| l < MAX_LAYERS) else {
+        return current.get(&uid).cloned().unwrap_or_default();
+    };
+    let layer_colors = with_layer_color(&current, &uid, layer, color);
+    let colors = layer_colors.get(&uid).cloned().unwrap_or_default();
+    settings.save(patch("layerColors", json!(layer_colors)));
+    colors
 }
 
 #[tauri::command]

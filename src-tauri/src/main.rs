@@ -71,6 +71,7 @@ fn main() {
             commands::settings_get,
             commands::settings_update,
             commands::settings_set_layer_name,
+            commands::settings_set_layer_color,
             commands::settings_forget_device,
             commands::window_get_mode,
             commands::window_toggle_mode,

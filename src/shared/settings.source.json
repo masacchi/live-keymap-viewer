@@ -9,6 +9,11 @@
       "type": "usize",
       "value": 12,
       "note": "レイヤー名の長さの上限(文字数)。ツールバーやキーの色帯に収まるように。"
+    },
+    "LAYER_COLOR_COUNT": {
+      "type": "usize",
+      "value": 10,
+      "note": "用意しているレイヤーの色の数(styles.cssの--layer-palette-N)。番号の意味は変えない(保存してあるため)。"
     }
   },
   "settings": {
@@ -47,6 +52,7 @@
     "toggleShortcut": { "type": "string", "default": "Ctrl+Alt+K", "renderer": true },
     "keyHeatmap": { "type": "bool", "default": false, "renderer": true },
     "grantedDevices": { "type": "list", "default": [], "renderer": false },
-    "layerNames": { "type": "map", "default": {}, "renderer": false }
+    "layerNames": { "type": "map", "default": {}, "renderer": false },
+    "layerColors": { "type": "map", "default": {}, "renderer": false }
   }
 }

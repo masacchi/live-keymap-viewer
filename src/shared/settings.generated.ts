@@ -8,6 +8,8 @@ import type { Bounds, Settings } from './settings'
 export const DEFAULT_BOUNDS: Bounds = { x: 80, y: 80, width: 1180, height: 620 }
 /** レイヤー名の長さの上限(文字数)。ツールバーやキーの色帯に収まるように。 */
 export const LAYER_NAME_MAX_LENGTH = 12
+/** 用意しているレイヤーの色の数(styles.cssの--layer-palette-N)。番号の意味は変えない(保存してあるため)。 */
+export const LAYER_COLOR_COUNT = 10
 
 /** 下限より薄くすると、操作パネルごと見えなくなって戻せなくなる。 */
 export const OVERLAY_OPACITY_MIN = 0.2
@@ -34,7 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
   grantedDevices: [],
-  layerNames: {}
+  layerNames: {},
+  layerColors: {}
 }
 
 /** 画面から変えてよい項目。ほかはRustが専用の手順で書く。 */

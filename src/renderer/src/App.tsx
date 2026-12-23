@@ -37,6 +37,7 @@ import { cn } from './lib/cn'
 import { heatLevels, totalPresses } from './lib/heatmap'
 import { buildPdfExport } from './lib/keymapExport'
 import { reportError } from './lib/report'
+import { layerColorVars } from './lib/theme'
 import { messages } from './messages'
 
 type WindowMode = 'normal' | 'overlay'
@@ -66,7 +67,14 @@ function nextPaint(): Promise<void> {
 }
 
 export default function App(): JSX.Element {
-  const { settings, update: updateSettings, setLayerName, forgetDevice, canSave } = useSettings()
+  const {
+    settings,
+    update: updateSettings,
+    setLayerName,
+    setLayerColor,
+    forgetDevice,
+    canSave
+  } = useSettings()
   const appUpdate = useAppUpdate()
   const keyboard = useVialKeyboard(settings.tappingTerm)
   const edited = useEditNotice(keyboard.editedAt)
@@ -171,6 +179,7 @@ export default function App(): JSX.Element {
 
   const uid = snapshot?.uid ?? null
   const names = (uid && settings.layerNames[uid]) || []
+  const colors = (uid && settings.layerColors[uid]) || []
 
   // 打鍵のヒートマップ。数えるのは設定でオンにしたときだけ、実機だけ(モックは数えない)
   const heatmap = useKeyHeatmap(settings.keyHeatmap, keyboard.mock ? null : uid, layers)
@@ -188,6 +197,12 @@ export default function App(): JSX.Element {
       if (uid) setLayerName(uid, layer, name)
     },
     [uid, setLayerName]
+  )
+  const onColor = useCallback(
+    (layer: number, color: number | null) => {
+      if (uid) setLayerColor(uid, layer, color)
+    },
+    [uid, setLayerColor]
   )
 
   // --- PDFの書き出し ---
@@ -262,7 +277,11 @@ export default function App(): JSX.Element {
         )}
         // オーバーレイの濃さは、ウィンドウではなく中身に掛ける。ウィンドウごと薄くすると
         // 後ろのぼかしまで薄くなり、ぼけていない後ろの画面が透けてしまう(src-tauri/src/windows.rs)
-        style={overlay ? { opacity: settings.overlayOpacity } : undefined}
+        // 選んだレイヤーの色もここで割り当てて、中の部品すべてに効かせる(lib/theme.ts)
+        style={{
+          ...layerColorVars(colors),
+          ...(overlay ? { opacity: settings.overlayOpacity } : {})
+        }}
       >
         {overlay && (
           <OverlayControls
@@ -309,6 +328,8 @@ export default function App(): JSX.Element {
                   .map(({ layer }) => ({ layer, how: guide.howTo(layer) }))}
                 names={names}
                 onRename={canSave && uid ? onRename : undefined}
+                colors={colors}
+                onColor={canSave && uid ? onColor : undefined}
                 keyboardTappingTerm={snapshot?.tappingTerm}
                 keyboardHoldMode={snapshot ? snapshot.holdMode : undefined}
                 heatmap={
@@ -460,6 +481,7 @@ export default function App(): JSX.Element {
           guide={guide}
           labelMode={settings.labelMode}
           names={names}
+          colors={colors}
           keyboardName={keyboard.deviceLabel ?? snapshot.definition.name ?? 'Keyboard'}
           appVersion={appInfo?.version ?? ''}
           printedAt={printing.at}

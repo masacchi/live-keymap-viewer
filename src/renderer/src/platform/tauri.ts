@@ -147,6 +147,8 @@ function createApi(chooser: DeviceChooser): RendererApi {
     updateSettings: (patch) => invoke<Settings>('settings_update', { patch }),
     setLayerName: (uid, layer, name) =>
       invoke<string[]>('settings_set_layer_name', { uid, layer, name }),
+    setLayerColor: (uid, layer, color) =>
+      invoke<Array<number | null>>('settings_set_layer_color', { uid, layer, color }),
     forgetDevice: (vendorId, productId) =>
       invoke<GrantedDevice[]>('settings_forget_device', { vendorId, productId }),
     isShortcutRegistered: (shortcut) => invoke<boolean>('shortcut_registered', { shortcut }),

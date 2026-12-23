@@ -30,9 +30,10 @@ import type { AppUpdate } from '../hooks/useAppUpdate'
 import type { HoldMode } from '../keycodes/tapDance'
 import { cn } from '../lib/cn'
 import { formatShortcut, isModifierCode, shortcutFromKeyboardEvent } from '../lib/shortcut'
-import { layerColor } from '../lib/theme'
+import { type LayerColors, layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { HandPicker } from './HandPicker'
+import { LayerColorPicker } from './LayerColorPicker'
 import { Button } from './ui/Button'
 import { PercentSlider, Slider } from './ui/Slider'
 
@@ -48,6 +49,10 @@ export interface SettingsPanelProps {
   names: readonly string[]
   /** 名前を付けた(空なら消した)とき。渡さなければ名前の欄は出さない。 */
   onRename?: (layer: number, name: string) => void
+  /** 選んだレイヤーの色。 */
+  colors?: LayerColors
+  /** 色を選んだ(nullは既定に戻す)とき。渡さなければ番号はボタンにしない。 */
+  onColor?: (layer: number, color: number | null) => void
   /** いまの設定(このパネルで変える項目)。 */
   settings: Pick<
     Settings,
@@ -217,6 +222,8 @@ export function SettingsPanel({
   layers,
   names,
   onRename,
+  colors = [],
+  onColor,
   settings,
   onChange,
   keyboardTappingTerm = null,
@@ -233,6 +240,8 @@ export function SettingsPanel({
   onCheckUpdate,
   onApplyUpdate
 }: SettingsPanelProps): JSX.Element {
+  /** 色の見本を開いている行。一度に1つ。 */
+  const [picking, setPicking] = useState<number | null>(null)
   return (
     // 項目が増えて、既定のウィンドウの高さには収まらない。はみ出す分はパネルの中だけで流す
     <div className="max-h-[calc(100vh-4.5rem)] w-80 divide-y divide-line-soft overflow-y-auto">
@@ -241,35 +250,69 @@ export function SettingsPanel({
           <>
             <ul className="space-y-1.5">
               {layers.map(({ layer, how }) => (
-                <li key={layer} className="flex items-center gap-2">
-                  <span
-                    className="w-8 shrink-0 rounded-md py-0.5 text-center text-2xs font-bold text-ink-inverse"
-                    style={{ backgroundColor: layerColor(layer) }}
-                  >
-                    L{layer}
-                  </span>
-                  <input
-                    // 保存した名前が変われば欄を作り直す(ツールバーのダブルクリックで変えたときなど)
-                    key={names[layer] ?? ''}
-                    aria-label={messages.layerStrip.nameLabel(layer)}
-                    placeholder={how ?? messages.settings.unnamed}
-                    defaultValue={names[layer] ?? ''}
-                    maxLength={LAYER_NAME_MAX_LENGTH}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') event.currentTarget.blur()
-                      if (event.key === 'Escape') {
-                        // パネルを閉じずに、入力だけを元に戻す
-                        event.stopPropagation()
-                        event.currentTarget.value = names[layer] ?? ''
-                        event.currentTarget.blur()
-                      }
-                    }}
-                    onBlur={(event) => {
-                      const value = event.currentTarget.value
-                      if (value !== (names[layer] ?? '')) onRename(layer, value)
-                    }}
-                    className="h-7 min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-2 text-xs text-ink outline-none placeholder:text-muted focus:border-ink/60"
-                  />
+                <li
+                  key={layer}
+                  className="space-y-1.5"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && picking === layer) {
+                      // パネルを閉じずに、見本だけを閉じる
+                      event.stopPropagation()
+                      setPicking(null)
+                    }
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    {onColor ? (
+                      <button
+                        type="button"
+                        aria-expanded={picking === layer}
+                        aria-label={messages.layerColor.pick(layer)}
+                        title={messages.layerColor.pick(layer)}
+                        onClick={() => setPicking(picking === layer ? null : layer)}
+                        className="w-8 shrink-0 rounded-md py-0.5 text-center text-2xs font-bold text-ink-inverse outline-none focus-visible:ring-2 focus-visible:ring-ink/60"
+                        style={{ backgroundColor: layerColor(layer) }}
+                      >
+                        L{layer}
+                      </button>
+                    ) : (
+                      <span
+                        className="w-8 shrink-0 rounded-md py-0.5 text-center text-2xs font-bold text-ink-inverse"
+                        style={{ backgroundColor: layerColor(layer) }}
+                      >
+                        L{layer}
+                      </span>
+                    )}
+                    <input
+                      // 保存した名前が変われば欄を作り直す(ツールバーのダブルクリックで変えたときなど)
+                      key={names[layer] ?? ''}
+                      aria-label={messages.layerStrip.nameLabel(layer)}
+                      placeholder={how ?? messages.settings.unnamed}
+                      defaultValue={names[layer] ?? ''}
+                      maxLength={LAYER_NAME_MAX_LENGTH}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.currentTarget.blur()
+                        if (event.key === 'Escape') {
+                          // パネルを閉じずに、入力だけを元に戻す
+                          event.stopPropagation()
+                          event.currentTarget.value = names[layer] ?? ''
+                          event.currentTarget.blur()
+                        }
+                      }}
+                      onBlur={(event) => {
+                        const value = event.currentTarget.value
+                        if (value !== (names[layer] ?? '')) onRename(layer, value)
+                      }}
+                      className="h-7 min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-2 text-xs text-ink outline-none placeholder:text-muted focus:border-ink/60"
+                    />
+                  </div>
+                  {onColor && picking === layer && (
+                    <LayerColorPicker
+                      layer={layer}
+                      colors={colors}
+                      layers={layers.map((other) => other.layer)}
+                      onPick={(color) => onColor(layer, color)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

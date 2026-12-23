@@ -218,11 +218,23 @@ export const messages = {
     cancel: 'やめる'
   },
 
+  layerColor: {
+    pick: (layer: number) => `L${layer}の色を選ぶ`,
+    /** 色の番号 → 名前(読み上げとツールチップ)。 */
+    names: { 0: '灰', 2: '青緑', 3: '紫', 4: '赤', 5: '緑', 6: '赤紫' } as Record<number, string>,
+    /** ほかのレイヤーが使っていれば添える(「緑(L1・L3で使用中)」)。 */
+    swatch: (name: string, usedBy: readonly number[]) =>
+      usedBy.length > 0
+        ? `${name}(${usedBy.map((layer) => `L${layer}`).join('・')}で使用中)`
+        : name,
+    reset: '既定に戻す'
+  },
+
   settings: {
-    layerNames: 'レイヤー名',
+    layerNames: 'レイヤーの名前と色',
     unnamed: '名前なし',
     layerNamesHint:
-      'キーの色帯とツールバーに出ます。キーボードごとに覚えていて、空にすると消えます',
+      '名前はキーの色帯とツールバーに出ます。番号をクリックすると色を選べます。どちらもキーボードごとに覚えていて、名前は空にすると消えます',
     connectToName: 'キーボードに接続すると付けられます',
     toolbar: 'ツールバー',
     showLayerTriggers: 'レイヤーの行き方を添える',

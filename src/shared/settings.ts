@@ -88,6 +88,8 @@ export interface Settings {
    * Vialにはレイヤー名が無いので、アプリ側で持つ。
    */
   layerNames: Record<string, string[]>
+  /** レイヤーの色。UID → 色の番号の並び(添字がレイヤー番号、nullは既定の色)。 */
+  layerColors: Record<string, Array<number | null>>
 }
 
 export type RendererSettingsKey = (typeof RENDERER_SETTINGS_KEYS)[number]

@@ -16,6 +16,8 @@ export interface SettingsHandle {
   update: (patch: SettingsPatch) => void
   /** キーボード(UID)のレイヤーに名前を付ける。空で消す。 */
   setLayerName: (uid: string, layer: number, name: string) => void
+  /** キーボード(UID)のレイヤーの色を選ぶ。nullで既定に戻す。 */
+  setLayerColor: (uid: string, layer: number, color: number | null) => void
   /** 一度許可したキーボードを忘れる(次の起動から自動では接続しない)。 */
   forgetDevice: (vendorId: number, productId: number) => void
   /** 保存できるか(`window.api`がある = デスクトップ版)。ブラウザで開いたときは保存しない。 */
@@ -51,11 +53,27 @@ export function useSettings(): SettingsHandle {
     })
   }, [])
 
+  const setLayerColor = useCallback((uid: string, layer: number, color: number | null) => {
+    void window.api?.setLayerColor(uid, layer, color).then((saved) => {
+      setSettings((current) => ({
+        ...current,
+        layerColors: { ...current.layerColors, [uid]: saved }
+      }))
+    })
+  }, [])
+
   const forgetDevice = useCallback((vendorId: number, productId: number) => {
     void window.api?.forgetDevice(vendorId, productId).then((grantedDevices) => {
       setSettings((current) => ({ ...current, grantedDevices }))
     })
   }, [])
 
-  return { settings, update, setLayerName, forgetDevice, canSave: window.api !== undefined }
+  return {
+    settings,
+    update,
+    setLayerName,
+    setLayerColor,
+    forgetDevice,
+    canSave: window.api !== undefined
+  }
 }

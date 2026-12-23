@@ -97,6 +97,8 @@ export interface RendererApi {
    * 長すぎる名前は切って保存し、そのキーボードの名前の並びを返す。
    */
   setLayerName(uid: string, layer: number, name: string): Promise<string[]>
+  /** キーボード(UID)のレイヤーの色を選ぶ。nullで既定に戻す。そのキーボードの色の並びを返す。 */
+  setLayerColor(uid: string, layer: number, color: number | null): Promise<Array<number | null>>
   /**
    * 一度許可したキーボードを忘れる(次の起動から自動では接続しない)。VID / PIDで指定する。
    * 残った並びを返す。いま繋いでいる接続はそのまま。

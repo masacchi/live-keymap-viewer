@@ -56,7 +56,8 @@ describe('いまの値から変えない', () => {
       toggleShortcut: 'Ctrl+Alt+K',
       keyHeatmap: false,
       grantedDevices: [],
-      layerNames: {}
+      layerNames: {},
+      layerColors: {}
     })
     expect(settings.DEFAULT_BOUNDS).toEqual(bounds)
     expect(settings.DEFAULT_TOGGLE_SHORTCUT).toBe('Ctrl+Alt+K')

@@ -17,7 +17,8 @@ const settings = {
   toggleShortcut: 'Ctrl+Alt+K',
   keyHeatmap: false,
   grantedDevices: [{ vendorId: 0xe118, productId: 1, name: 'Cornix LP' }],
-  layerNames: {}
+  layerNames: {},
+  layerColors: {}
 }
 const noop = () => undefined
 
@@ -39,6 +40,13 @@ window.api = {
     while (list.length <= layer) list.push('')
     list[layer] = name
     settings.layerNames[uid] = list
+    return list
+  },
+  setLayerColor: async (uid, layer, color) => {
+    const list = [...(settings.layerColors[uid] ?? [])]
+    while (list.length <= layer) list.push(null)
+    list[layer] = color
+    settings.layerColors[uid] = list
     return list
   },
   forgetDevice: async (vendorId, productId) => {

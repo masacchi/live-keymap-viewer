@@ -44,16 +44,21 @@
    * 光ったままだと、打ち続けるあいだ明るい面がちらついて目が疲れる
    */
   --color-press-settled: #d4a927;
-  --color-layer-0: #b9c0c4;
-  --color-layer-1: #e6a13f;
-  --color-layer-2: #3db5c1;
-  --color-layer-3: #a58beb;
-  --color-layer-4: #eb7a92;
-  --color-layer-5: #7fd38f;
-  --color-layer-6: #d9a0e0;
-  --color-layer-7: #8fa8ef;
-  --color-layer-8: #e3c56a;
-  --color-layer-9: #9ad4c8;
+  /*
+   * レイヤーの色。値は下の--layer-palette-Nに置き、ここは指すだけにする。レイヤーの色を選ぶときに、
+   * 囲む要素でこの変数を上書きする(lib/theme.tsのlayerColorVars)。値もここに置くと、
+   * 2つのレイヤーの色を入れ替えたときに変数どうしが指し合って、両方とも無効になる。
+   */
+  --color-layer-0: var(--layer-palette-0);
+  --color-layer-1: var(--layer-palette-1);
+  --color-layer-2: var(--layer-palette-2);
+  --color-layer-3: var(--layer-palette-3);
+  --color-layer-4: var(--layer-palette-4);
+  --color-layer-5: var(--layer-palette-5);
+  --color-layer-6: var(--layer-palette-6);
+  --color-layer-7: var(--layer-palette-7);
+  --color-layer-8: var(--layer-palette-8);
+  --color-layer-9: var(--layer-palette-9);
   /*
    * アンロックで押し続けるキーの色。どのレイヤー色とも押下の黄色とも重ならない、白に近い色にする
    * (レイヤーの色を借りると「長押し→L4」の色帯と見分けが付かない)。
@@ -83,6 +88,24 @@
     "IBM Plex Sans JP", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans CJK JP",
     "Noto Sans JP", "Source Han Sans JP", "IPAexGothic", "VL PGothic", "TakaoPGothic", system-ui,
     sans-serif;
+}
+
+/*
+ * レイヤーの色の値。番号の意味は変えない(選んだ色を番号で保存しているため)。
+ * 値を変えるときは、押下の黄色や、ほかの選べる色(lib/theme.tsのLAYER_COLOR_CHOICES)と
+ * 紛れないことを確かめる。
+ */
+:root {
+  --layer-palette-0: #b9c0c4;
+  --layer-palette-1: #e6a13f;
+  --layer-palette-2: #3db5c1;
+  --layer-palette-3: #a58beb;
+  --layer-palette-4: #eb7a92;
+  --layer-palette-5: #7fd38f;
+  --layer-palette-6: #d9a0e0;
+  --layer-palette-7: #8fa8ef;
+  --layer-palette-8: #e3c56a;
+  --layer-palette-9: #9ad4c8;
 }
 
 html,
