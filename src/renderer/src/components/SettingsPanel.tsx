@@ -5,7 +5,7 @@
  * - 表示 … 通常ウィンドウの配色
  * - ツールバー … レイヤーの行き方を番号の横に並べるか(既定は出さない。ツールチップには出る)
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
- * - オーバーレイの濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
+ * - オーバーレイの見せ方・濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
  * - 許可したキーボード … 自動で接続するキーボードの一覧と、忘れる操作
  * - このアプリ … 版・設定の書き出しと読み込み・ログ・更新
  *
@@ -22,6 +22,7 @@ import {
   OVERLAY_OPACITY_MIN,
   type OverlayHand,
   type OverlaySettings,
+  type OverlayView,
   type Settings,
   type SettingsPatch,
   TAPPING_TERM_MAX,
@@ -36,6 +37,7 @@ import { type LayerColors, layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { HandPicker } from './HandPicker'
 import { LayerColorPicker } from './LayerColorPicker'
+import { OverlayViewPicker } from './OverlayViewPicker'
 import { SettingsImportReview, type SettingsImportReviewProps } from './SettingsImportReview'
 import { ThemePicker } from './ThemePicker'
 import { Button } from './ui/Button'
@@ -90,6 +92,8 @@ export interface SettingsPanelProps {
    * 通常ウィンドウはいつも両手なので、変えても目の前の図は変わらない。
    */
   hand?: OverlayHand
+  /** オーバーレイの見せ方(設定の値)。渡さなければ欄を出さない。 */
+  view?: OverlayView
   /** 通常ウィンドウの配色。変えられるときだけ渡す(渡さなければ選択を出さない)。 */
   theme?: ThemeMode
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
@@ -250,6 +254,7 @@ export function SettingsPanel({
   onForgetDevice,
   blurSupported,
   hand,
+  view,
   theme,
   appInfo,
   settingsFile,
@@ -428,6 +433,18 @@ export function SettingsPanel({
       </Section>
 
       <Section title={messages.settings.overlay}>
+        {view && (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs text-ink">
+              <span className="w-20 shrink-0">{messages.overlayView.label}</span>
+              <OverlayViewPicker
+                value={view}
+                onChange={(overlayView) => onChange({ overlayView })}
+              />
+            </div>
+            <p className="text-2xs text-muted">{messages.settings.overlayViewHint}</p>
+          </div>
+        )}
         <PercentSlider
           label={messages.settings.opacity}
           value={settings.overlayOpacity}

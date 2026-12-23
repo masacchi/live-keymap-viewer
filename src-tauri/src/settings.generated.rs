@@ -2,7 +2,7 @@
 // 生成元: src/shared/settings.source.json
 // 再生成: npm run gen:settings
 
-use super::{Bounds, LabelMode, OverlayHand, ThemeMode, WindowMode};
+use super::{Bounds, LabelMode, OverlayHand, OverlayView, ThemeMode, WindowMode};
 
 /// ウィンドウの位置と大きさの既定(論理ピクセル)。
 pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
@@ -27,6 +27,7 @@ pub const OVERLAY_FADED_OPACITY_MAX: f64 = 0.8;
 pub const DEFAULT_OVERLAY_FADED_OPACITY: f64 = 0.2;
 pub const DEFAULT_OVERLAY_BLUR: bool = false;
 pub const DEFAULT_OVERLAY_HAND: OverlayHand = OverlayHand::Both;
+pub const DEFAULT_OVERLAY_VIEW: OverlayView = OverlayView::Keys;
 pub const DEFAULT_SHOW_LAYER_TRIGGERS: bool = false;
 /// 長押しの判定時間(ms)。範囲はQMKのTAPPING_TERMとしてふつうに使われる幅、既定はQMKの既定値。
 pub const TAPPING_TERM_MIN: f64 = 100.0;
@@ -36,7 +37,7 @@ pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
 pub const DEFAULT_KEY_HEATMAP: bool = false;
 
 /// 画面から変えてよい項目。ほかは専用の手順で書く。
-pub const RENDERER_SETTINGS_KEYS: [&str; 11] = [
+pub const RENDERER_SETTINGS_KEYS: [&str; 12] = [
     "labelMode",
     "theme",
     "overlayOpacity",
@@ -44,6 +45,7 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 11] = [
     "overlayFadedOpacity",
     "overlayBlur",
     "overlayHand",
+    "overlayView",
     "showLayerTriggers",
     "tappingTerm",
     "toggleShortcut",
@@ -72,6 +74,7 @@ pub const DEFAULTS_JSON: &str = r#"{
   "overlayFadedOpacity": 0.2,
   "overlayBlur": false,
   "overlayHand": "both",
+  "overlayView": "keys",
   "showLayerTriggers": false,
   "tappingTerm": 200,
   "toggleShortcut": "Ctrl+Alt+K",

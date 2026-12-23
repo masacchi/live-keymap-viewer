@@ -15,6 +15,7 @@ import { ImageSheet } from './components/ImageSheet'
 import { KeyboardFrame } from './components/KeyboardFrame'
 import { KeyboardView } from './components/KeyboardView'
 import { KeyFinder, RouteChips } from './components/KeyFinder'
+import { LayerBadge } from './components/LayerBadge'
 import { LayerStrip } from './components/LayerStrip'
 import { LoadingPanel } from './components/LoadingPanel'
 import { OverlayControls } from './components/OverlayControls'
@@ -49,6 +50,7 @@ import {
 } from './lib/heatmap'
 import { buildHeatmapCsv } from './lib/heatmapCsv'
 import { buildPdfExport, dateStamp, keyboardName } from './lib/keymapExport'
+import { effectiveOverlayView } from './lib/overlayView'
 import { reportError } from './lib/report'
 import { layerColorVars } from './lib/theme'
 import { messages } from './messages'
@@ -142,6 +144,14 @@ export default function App(): JSX.Element {
   // アンロック中は押下が読めず、レイヤーも切り替わらないので、レイヤーまわりの表示は出さない
   const live = ready && keyboard.status !== 'unlocking'
   const overlay = windowMode === 'overlay'
+  // 図を出さず、レイヤー名だけにするか
+  const layerOnly =
+    effectiveOverlayView({
+      setting: settings.overlayView,
+      overlay,
+      status: keyboard.status,
+      error: keyboard.error
+    }) === 'layer'
 
   // 左右に分かれたキーボードか(選択肢を出すか)。境目は物理配置から求める(layout/oneHand.ts)
   const handSplit = useMemo(() => (geometry ? findHandSplit(geometry.keys) : null), [geometry])
@@ -174,7 +184,7 @@ export default function App(): JSX.Element {
       status: keyboard.status,
       error: keyboard.error
     })
-  useOverlayBlurSync(overlay, faded)
+  useOverlayBlurSync(overlay, faded, layerOnly)
 
   // プレビュー中は、そのレイヤーに入るキーを図の上で縁取る(「このキーでここに来る」)
   const triggerKeys = useMemo(
@@ -364,8 +374,9 @@ export default function App(): JSX.Element {
       <div
         className={cn(
           'app-shell relative flex h-full flex-col overflow-hidden',
-          // 板の濃さは、いま後ろをぼかしているかで変える。薄くしているあいだはぼかしを外す
-          overlay && settings.overlayBlur && BLUR_SUPPORTED && !faded && 'blurred',
+          // 板の濃さは、いま後ろをぼかしているかで変える。薄くしているあいだと、名前だけのあいだは
+          // ぼかしを外す
+          overlay && settings.overlayBlur && BLUR_SUPPORTED && !faded && !layerOnly && 'blurred',
           faded && 'faded'
         )}
         // オーバーレイの濃さは、ウィンドウではなく中身に掛ける。ウィンドウごと薄くすると
@@ -384,6 +395,7 @@ export default function App(): JSX.Element {
             onChange={updateSettings}
             blurSupported={BLUR_SUPPORTED}
             hand={handSplit ? settings.overlayHand : undefined}
+            view={settings.overlayView}
             stalled={keyboard.stalled}
             edited={edited && keyboard.status === 'ready'}
             onReload={() => void keyboard.reload()}
@@ -440,6 +452,7 @@ export default function App(): JSX.Element {
                 onForgetDevice={canSave ? forgetDevice : undefined}
                 blurSupported={BLUR_SUPPORTED}
                 hand={handSplit ? settings.overlayHand : undefined}
+                view={settings.overlayView}
                 theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
                 settingsFile={settingsFile}
@@ -492,93 +505,107 @@ export default function App(): JSX.Element {
           />
         )}
 
-        <main
-          className={
-            overlay
-              ? 'overlay-body flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 pt-11'
-              : 'flex min-h-0 flex-1 flex-col gap-2 p-2 md:gap-3 md:p-4'
-          }
-          // 背景の板もこの中にあり(styles.cssの.overlay-body)、図と一緒に薄くなる。
-          // 薄くするのは少し待ってから(レイヤーキーの短い押下でちらつかせない)。出すのも消すのも
-          // 短く済ませ、すっと切り替える(ゆっくり変わると、そのあいだ図が読みにくい)
-          style={
-            overlay
-              ? {
-                  opacity: faded ? settings.overlayFadedOpacity : 1,
-                  transition: faded
-                    ? `opacity 150ms ease-out ${FADE_DELAY_MS}ms`
-                    : 'opacity 60ms ease-out'
+        {layerOnly ? (
+          // 図も背景の板(mainの.overlay-body)も描かず、透明なウィンドウに名前だけを出す。
+          // ウィンドウの大きさは変えない(縮めると、操作パネルを広げる場所が無くなる)
+          <LayerBadge layer={layers?.displayLayer ?? 0} name={names[layers?.displayLayer ?? 0]} />
+        ) : (
+          <main
+            className={
+              overlay
+                ? 'overlay-body flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 pt-11'
+                : 'flex min-h-0 flex-1 flex-col gap-2 p-2 md:gap-3 md:p-4'
+            }
+            // 背景の板もこの中にあり(styles.cssの.overlay-body)、図と一緒に薄くなる。
+            // 薄くするのは少し待ってから(レイヤーキーの短い押下でちらつかせない)。出すのも消すのも
+            // 短く済ませ、すっと切り替える(ゆっくり変わると、そのあいだ図が読みにくい)
+            style={
+              overlay
+                ? {
+                    opacity: faded ? settings.overlayFadedOpacity : 1,
+                    transition: faded
+                      ? `opacity 150ms ease-out ${FADE_DELAY_MS}ms`
+                      : 'opacity 60ms ease-out'
+                  }
+                : undefined
+            }
+          >
+            {heatView && (
+              <HeatmapBar
+                total={heatView.total}
+                since={new Date(heatView.data.since)}
+                layer={heatLayer}
+                layerName={heatLayer === null ? undefined : names[heatLayer]}
+                unknown={heatView.unknown}
+                hands={heatView.hands}
+                unused={heatView.heat.unused.size}
+                onByLayer={setHeatByLayer}
+                onSaveCsv={
+                  window.api
+                    ? () => {
+                        if (window.api) void saveHeatmapCsv(window.api)
+                      }
+                    : undefined
                 }
-              : undefined
-          }
-        >
-          {heatView && (
-            <HeatmapBar
-              total={heatView.total}
-              since={new Date(heatView.data.since)}
-              layer={heatLayer}
-              layerName={heatLayer === null ? undefined : names[heatLayer]}
-              unknown={heatView.unknown}
-              hands={heatView.hands}
-              unused={heatView.heat.unused.size}
-              onByLayer={setHeatByLayer}
-              onSaveCsv={
-                window.api
-                  ? () => {
-                      if (window.api) void saveHeatmapCsv(window.api)
-                    }
-                  : undefined
-              }
-              onHide={() => setHeatmapVisible(false)}
-            />
-          )}
-
-          {exportNotice && (
-            <p className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink">
-              {exportNotice}
-            </p>
-          )}
-
-          {keyboard.error && (
-            <ErrorBanner
-              message={keyboard.error}
-              reconnecting={keyboard.reconnecting}
-              onRetry={() => void keyboard.connect()}
-            />
-          )}
-
-          {keyboard.unlock && keyboard.status === 'unlocking' && (
-            <UnlockPanel unlock={keyboard.unlock} keyNames={unlockKeyNames} mock={keyboard.mock} />
-          )}
-
-          {ready ? (
-            <KeyboardFrame shownLayer={shownLayer} preview={previewLayer !== null} notice={notice}>
-              <KeyboardView
-                geometry={geometry}
-                snapshot={snapshot}
-                engine={engine}
-                layers={layers}
-                labelMode={settings.labelMode}
-                unlockKeys={keyboard.unlock?.keys ?? []}
-                onKeyClick={keyboard.mock ? keyboard.toggleMockKey : undefined}
-                previewLayer={previewLayer}
-                layerNames={names}
-                highlightKeys={triggerKeys}
-                flashKeys={flashKeys}
-                heat={heat}
-                hand={hand}
-                onWidthRatio={overlay ? setWidthRatio : undefined}
+                onHide={() => setHeatmapVisible(false)}
               />
-            </KeyboardFrame>
-          ) : keyboard.status === 'connecting' || keyboard.status === 'loading' ? (
-            <LoadingPanel deviceLabel={keyboard.deviceLabel} progress={keyboard.loading} />
-          ) : (
-            <EmptyState
-              onConnect={() => void keyboard.connect()}
-              onMock={() => void keyboard.connectMock()}
-            />
-          )}
-        </main>
+            )}
+
+            {exportNotice && (
+              <p className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink">
+                {exportNotice}
+              </p>
+            )}
+
+            {keyboard.error && (
+              <ErrorBanner
+                message={keyboard.error}
+                reconnecting={keyboard.reconnecting}
+                onRetry={() => void keyboard.connect()}
+              />
+            )}
+
+            {keyboard.unlock && keyboard.status === 'unlocking' && (
+              <UnlockPanel
+                unlock={keyboard.unlock}
+                keyNames={unlockKeyNames}
+                mock={keyboard.mock}
+              />
+            )}
+
+            {ready ? (
+              <KeyboardFrame
+                shownLayer={shownLayer}
+                preview={previewLayer !== null}
+                notice={notice}
+              >
+                <KeyboardView
+                  geometry={geometry}
+                  snapshot={snapshot}
+                  engine={engine}
+                  layers={layers}
+                  labelMode={settings.labelMode}
+                  unlockKeys={keyboard.unlock?.keys ?? []}
+                  onKeyClick={keyboard.mock ? keyboard.toggleMockKey : undefined}
+                  previewLayer={previewLayer}
+                  layerNames={names}
+                  highlightKeys={triggerKeys}
+                  flashKeys={flashKeys}
+                  heat={heat}
+                  hand={hand}
+                  onWidthRatio={overlay ? setWidthRatio : undefined}
+                />
+              </KeyboardFrame>
+            ) : keyboard.status === 'connecting' || keyboard.status === 'loading' ? (
+              <LoadingPanel deviceLabel={keyboard.deviceLabel} progress={keyboard.loading} />
+            ) : (
+              <EmptyState
+                onConnect={() => void keyboard.connect()}
+                onMock={() => void keyboard.connectMock()}
+              />
+            )}
+          </main>
+        )}
 
         {candidates && <DevicePicker devices={candidates} onChoose={onChooseDevice} />}
 

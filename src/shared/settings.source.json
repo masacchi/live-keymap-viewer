@@ -57,6 +57,7 @@
     },
     "overlayBlur": { "type": "bool", "default": false, "renderer": true },
     "overlayHand": { "type": "enum", "rust": "OverlayHand", "default": "both", "renderer": true },
+    "overlayView": { "type": "enum", "rust": "OverlayView", "default": "keys", "renderer": true },
     "showLayerTriggers": { "type": "bool", "default": false, "renderer": true },
     "tappingTerm": {
       "type": "int",

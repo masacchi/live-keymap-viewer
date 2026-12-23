@@ -18,12 +18,14 @@ import {
   OVERLAY_OPACITY_MIN,
   type OverlayHand,
   type OverlaySettings,
+  type OverlayView,
   type SettingsPatch
 } from '../../../shared/settings'
 import { cn } from '../lib/cn'
 import { layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { HandPicker } from './HandPicker'
+import { OverlayViewPicker } from './OverlayViewPicker'
 import { Button } from './ui/Button'
 import { PercentSlider } from './ui/Slider'
 
@@ -41,6 +43,10 @@ export interface OverlayControlsProps {
    * 設定のように`settings`に入れないのは、「分かれたキーボードのときだけ渡す」を渡すかどうかで表すため。
    */
   hand?: OverlayHand
+  /**
+   * 見せ方(設定の値)。渡さなければ選択を出さない。レイヤー名だけのときは、図にしか効かない操作を隠す。
+   */
+  view?: OverlayView
   /**
    * 応答が途切れているか。オーバーレイにはツールバーの状態の丸が無いので、ここで知らせる
    * (出さないと、図が止まったまま切断まで最大15秒、何も分からない)。
@@ -79,6 +85,7 @@ export function OverlayControls({
   onChange,
   blurSupported,
   hand,
+  view,
   stalled = false,
   edited = false,
   onReload,
@@ -96,6 +103,12 @@ export function OverlayControls({
    */
   const [expanded, setExpanded] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
+  /** 図を出していないか。図にしか効かない操作は、効かないので並べない。 */
+  const layerOnly = view === 'layer'
+  // 四隅に寄せるのは見えないウィンドウの隅を合わせる操作で、名前は画面の途中に出るので、次のモニターだけ残す
+  const snapButtons = layerOnly
+    ? SNAP_BUTTONS.filter(({ target }) => target === 'next-monitor')
+    : SNAP_BUTTONS
 
   // ポインタがパネルの上にあるあいだだけ、クリック透過を切る
   useEffect(() => {
@@ -216,53 +229,66 @@ export function OverlayControls({
             onChange={(overlayOpacity) => onChange({ overlayOpacity })}
           />
 
-          <span className="flex items-center gap-1.5">
-            <label className="flex items-center gap-1" title={messages.overlay.autoFadeHint}>
-              <input
-                type="checkbox"
-                checked={settings.overlayAutoFade}
-                onChange={(event) => onChange({ overlayAutoFade: event.target.checked })}
-                className="accent-ink"
-              />
-              {messages.overlay.autoFade}
-            </label>
-            <PercentSlider
-              label={messages.overlay.fadedOpacity}
-              title={messages.overlay.fadedOpacityHint}
-              zeroLabel={messages.overlay.fadedHidden}
-              value={settings.overlayFadedOpacity}
-              min={OVERLAY_FADED_OPACITY_MIN}
-              max={OVERLAY_FADED_OPACITY_MAX}
-              onChange={(overlayFadedOpacity) => onChange({ overlayFadedOpacity })}
-              disabled={!settings.overlayAutoFade}
-              trackClassName="w-16"
+          {view && (
+            <OverlayViewPicker
+              value={view}
+              onChange={(overlayView) => onChange({ overlayView })}
+              title={messages.overlay.viewHint}
             />
-          </span>
-
-          {blurSupported && (
-            <label className="flex items-center gap-1" title={messages.overlay.blurHint}>
-              <input
-                type="checkbox"
-                checked={settings.overlayBlur}
-                onChange={(event) => onChange({ overlayBlur: event.target.checked })}
-                className="accent-ink"
-              />
-              {messages.overlay.blur}
-            </label>
           )}
 
-          {hand && (
-            <HandPicker
-              value={hand}
-              onChange={(overlayHand) => onChange({ overlayHand })}
-              title={messages.overlay.handHint}
-            />
+          {!layerOnly && (
+            <>
+              <span className="flex items-center gap-1.5">
+                <label className="flex items-center gap-1" title={messages.overlay.autoFadeHint}>
+                  <input
+                    type="checkbox"
+                    checked={settings.overlayAutoFade}
+                    onChange={(event) => onChange({ overlayAutoFade: event.target.checked })}
+                    className="accent-ink"
+                  />
+                  {messages.overlay.autoFade}
+                </label>
+                <PercentSlider
+                  label={messages.overlay.fadedOpacity}
+                  title={messages.overlay.fadedOpacityHint}
+                  zeroLabel={messages.overlay.fadedHidden}
+                  value={settings.overlayFadedOpacity}
+                  min={OVERLAY_FADED_OPACITY_MIN}
+                  max={OVERLAY_FADED_OPACITY_MAX}
+                  onChange={(overlayFadedOpacity) => onChange({ overlayFadedOpacity })}
+                  disabled={!settings.overlayAutoFade}
+                  trackClassName="w-16"
+                />
+              </span>
+
+              {blurSupported && (
+                <label className="flex items-center gap-1" title={messages.overlay.blurHint}>
+                  <input
+                    type="checkbox"
+                    checked={settings.overlayBlur}
+                    onChange={(event) => onChange({ overlayBlur: event.target.checked })}
+                    className="accent-ink"
+                  />
+                  {messages.overlay.blur}
+                </label>
+              )}
+
+              {hand && (
+                <HandPicker
+                  value={hand}
+                  onChange={(overlayHand) => onChange({ overlayHand })}
+                  title={messages.overlay.handHint}
+                />
+              )}
+            </>
           )}
 
           {/* 四隅と次のモニターへ。ドラッグで狙うより早い(矢印は寄せる向き) */}
           <span className="flex items-center gap-1">
-            {messages.overlay.snapLabel}
-            {SNAP_BUTTONS.map(({ target, mark }) => (
+            {/* 次のモニターだけのときは「寄せる」と言えないので、見出しを出さない */}
+            {!layerOnly && messages.overlay.snapLabel}
+            {snapButtons.map(({ target, mark }) => (
               <Button
                 key={target}
                 size="sm"
@@ -295,25 +321,28 @@ export function OverlayControls({
 
       {/*
        * 右下のリサイズつまみ。枠が無いのでOSの境界は使えない。
-       * 見た目の印(角の線)は小さいまま、つかめる範囲だけ32pxに広げる
+       * 見た目の印(角の線)は小さいまま、つかめる範囲だけ32pxに広げる。
+       * 名前だけのときは、大きさを変えても見えるものが変わらないので出さない
        */}
-      <div
-        data-interactive
-        title={messages.overlay.resize}
-        onPointerDown={startDrag('resize')}
-        onPointerMove={onDrag}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        className="absolute bottom-0 right-0 z-20 size-8 cursor-nwse-resize"
-      >
-        <span
-          className={cn(
-            'absolute bottom-0 right-0 size-5',
-            'border-b-[3px] border-r-[3px] border-muted transition-opacity',
-            active ? 'opacity-100' : 'opacity-40'
-          )}
-        />
-      </div>
+      {!layerOnly && (
+        <div
+          data-interactive
+          title={messages.overlay.resize}
+          onPointerDown={startDrag('resize')}
+          onPointerMove={onDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          className="absolute bottom-0 right-0 z-20 size-8 cursor-nwse-resize"
+        >
+          <span
+            className={cn(
+              'absolute bottom-0 right-0 size-5',
+              'border-b-[3px] border-r-[3px] border-muted transition-opacity',
+              active ? 'opacity-100' : 'opacity-40'
+            )}
+          />
+        </div>
+      )}
     </>
   )
 }

@@ -175,6 +175,7 @@ tests/
   latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
   layerColors / layerColorsView               レイヤーの色の割り当てとCSS変数、色を選ぶ部品
+  layerBadge / layerBadgeView                 レイヤー名だけの表示の条件と、描くもの・操作パネルで残すもの
   lightTheme / lightThemeView /               配色の切り替え(印刷中は無視すること)と、配色を選ぶ部品
   colorSchemePrint
 

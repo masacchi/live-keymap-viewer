@@ -29,6 +29,11 @@ export type OverlayHand = 'both' | 'left' | 'right'
 /** 選ぶ順(操作パネルと設定パネルのボタンの並び)。 */
 export const OVERLAY_HANDS = ['both', 'left', 'right'] as const satisfies ReadonlyArray<OverlayHand>
 
+/** オーバーレイの見せ方。layerは図を出さず、レイヤーが変わったときに名前だけを短く出す。 */
+export type OverlayView = 'keys' | 'layer'
+/** 選ぶ順。 */
+export const OVERLAY_VIEWS = ['keys', 'layer'] as const satisfies ReadonlyArray<OverlayView>
+
 export interface Bounds {
   x: number
   y: number
@@ -69,6 +74,8 @@ export interface Settings {
    * キーの大きさは保つ。押下を読めていないあいだ(アンロック中など)は両手で出す。
    */
   overlayHand: OverlayHand
+  /** オーバーレイの見せ方(図 / レイヤー名だけ。lib/overlayView.ts)。 */
+  overlayView: OverlayView
   /**
    * ツールバーのレイヤー一覧で、番号の横に行き方(「BS長押し」など)を出すか。
    * 既定では出さない ― 常に並べるとツールバーが詰まり、狭いウィンドウでは横に流れてしまう。

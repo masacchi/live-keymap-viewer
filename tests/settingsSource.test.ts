@@ -52,6 +52,7 @@ describe('いまの値から変えない', () => {
       overlayFadedOpacity: 0.2,
       overlayBlur: false,
       overlayHand: 'both',
+      overlayView: 'keys',
       showLayerTriggers: false,
       tappingTerm: 200,
       toggleShortcut: 'Ctrl+Alt+K',
@@ -87,6 +88,7 @@ describe('いまの値から変えない', () => {
         'overlayFadedOpacity',
         'overlayBlur',
         'overlayHand',
+        'overlayView',
         'showLayerTriggers'
       ].sort()
     )

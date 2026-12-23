@@ -184,6 +184,12 @@ export const messages = {
     options: { both: '両手', left: '左手', right: '右手' }
   },
 
+  /** オーバーレイの見せ方の選択。操作パネルと設定パネルで同じもの(components/OverlayViewPicker.tsx)。 */
+  overlayView: {
+    label: '見せ方',
+    options: { keys: '図', layer: '名前だけ' }
+  },
+
   /** 通常ウィンドウの配色の選択(components/ThemePicker.tsx)。 */
   theme: {
     label: '配色',
@@ -292,6 +298,8 @@ export const messages = {
       'すりガラスのようにぼかします(Windows 11)。強さはOSが決めます。薄くしているあいだは外れます',
     blurUnsupported: 'Windows 11でだけ使えます',
     overlayPanelToo: 'オーバーレイの左上のパネルからも変えられます',
+    overlayViewHint:
+      '「名前だけ」は、レイヤーが変わったときに番号と名前だけを短く出します。L0では何も出しません',
     overlayHandHint:
       'オーバーレイで、左右に分かれたキーボードの片側だけを出します。キーの大きさはそのままで、ウィンドウの幅が変わります(通常ウィンドウはいつも両手です)。アンロック中など、押しているキーを読めていないあいだは両手で出します',
     heatmap: '打鍵のヒートマップ',
@@ -374,6 +382,7 @@ export const messages = {
       overlayFadedOpacity: 'L0の濃さ',
       overlayBlur: '後ろの画面をぼかす',
       overlayHand: 'オーバーレイで表示する手',
+      overlayView: 'オーバーレイの見せ方',
       showLayerTriggers: 'レイヤーの行き方を添える',
       tappingTerm: '長押しまで',
       toggleShortcut: '切り替えのショートカット',
@@ -423,6 +432,8 @@ export const messages = {
       'next-monitor': '次のモニターへ移す'
     },
     snapLabel: '寄せる',
+    viewHint:
+      '「名前だけ」にすると、図を出さず、レイヤーが変わったときに番号と名前だけを短く出します。アンロック中など、押しているキーを読めていないあいだは図の画面に戻ります',
     handHint:
       '左右に分かれたキーボードで、片側だけを出します。キーの大きさはそのままで、ウィンドウの幅が変わります。アンロック中など、押しているキーを読めていないあいだは両手で出します'
   },

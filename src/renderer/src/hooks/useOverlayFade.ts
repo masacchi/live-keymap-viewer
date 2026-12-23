@@ -36,15 +36,21 @@ export function overlayFaded(state: {
 /**
  * 薄くしているかをRust側に伝え、後ろのぼかしを合わせる。図が薄くなり始めるのはFADE_DELAY_MS後
  * (Appのtransition)なので、外すのも同じだけ待つ。濃く戻すときはすぐ入れる。
+ * hidden(図を出していない。レイヤー名だけの表示)のときは待たずに外す。図はすぐ消えるので、
+ * 待つと何も無いところがぼけた四角として残る。
  */
-export function useOverlayBlurSync(overlay: boolean, faded: boolean): void {
+export function useOverlayBlurSync(overlay: boolean, faded: boolean, hidden: boolean): void {
   useEffect(() => {
     if (!overlay) return
+    if (hidden) {
+      window.api?.setOverlayBlurActive(false)
+      return
+    }
     if (!faded) {
       window.api?.setOverlayBlurActive(true)
       return
     }
     const timer = setTimeout(() => window.api?.setOverlayBlurActive(false), FADE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [overlay, faded])
+  }, [overlay, faded, hidden])
 }

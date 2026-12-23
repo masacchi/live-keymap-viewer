@@ -290,6 +290,29 @@ body.overlay .app-shell.faded {
 }
 
 /*
+ * ===== レイヤー名だけの表示(components/LayerBadge.tsx)=====
+ *
+ * 1.5秒で消える(出し直すのは要素の作り直し)。prefers-reduced-motionでも外さない
+ * (外すと消えなくなる。動くのは濃さだけ)。
+ */
+.layer-badge {
+  font-size: 28px;
+  line-height: 1.2;
+  animation: layer-badge 1500ms linear forwards;
+}
+
+@keyframes layer-badge {
+  0%,
+  88% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
  * ===== キーキャップ =====
  *
  * 並びは「基本 → 種類(記号・空き)→ 状態(透過・押下・長押し・アンロック)」。

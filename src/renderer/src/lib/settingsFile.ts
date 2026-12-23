@@ -31,6 +31,7 @@ const VALUE_TEXT: { [K in ValueKey]: (value: Settings[K]) => string } = {
   overlayFadedOpacity: (value) => (value === 0 ? messages.settings.fadedHidden : percent(value)),
   overlayBlur: onOff,
   overlayHand: (value) => messages.hand.options[value],
+  overlayView: (value) => messages.overlayView.options[value],
   showLayerTriggers: onOff,
   tappingTerm: messages.settings.tappingTermValue,
   toggleShortcut: formatShortcut

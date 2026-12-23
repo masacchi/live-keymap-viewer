@@ -13,6 +13,7 @@ const settings = {
   overlayFadedOpacity: 0.2,
   overlayBlur: false,
   overlayHand: 'both',
+  overlayView: 'keys',
   showLayerTriggers: false,
   tappingTerm: 200,
   toggleShortcut: 'Ctrl+Alt+K',

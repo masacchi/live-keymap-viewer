@@ -77,6 +77,15 @@ pub enum OverlayHand {
     Right,
 }
 
+/// オーバーレイの見せ方(画面から変える。src/shared/settings.tsのOverlayView)。
+/// ウィンドウの大きさは変えず、描くものは画面が決める。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverlayView {
+    Keys,
+    Layer,
+}
+
 /// オーバーレイの図を片手に切り取ったときの、ウィンドウの幅の決め方(画面から送られる。
 /// src/shared/ipc.tsのOverlayCrop)。ウィンドウの幅のうち図の部分だけをratio倍にすると、
 /// SVGの倍率が変わらず、キーの大きさが保たれる。
@@ -229,6 +238,8 @@ pub struct Settings {
     pub overlay_blur: bool,
     /// オーバーレイで出す手(左右に分かれたキーボードのときだけ効く。src/shared/settings.tsのOverlayHand)。
     pub overlay_hand: OverlayHand,
+    /// オーバーレイの見せ方(図 / レイヤー名だけ。src/shared/settings.tsのOverlayView)。
+    pub overlay_view: OverlayView,
     pub show_layer_triggers: bool,
     pub tapping_term: i64,
     /// 通常ウィンドウとオーバーレイを切り替えるショートカット(`Ctrl+Alt+K`の形。shortcut.rs)。
@@ -410,6 +421,11 @@ pub fn sanitize(raw: &Value) -> Settings {
             Some("left") => OverlayHand::Left,
             Some("right") => OverlayHand::Right,
             _ => DEFAULT_OVERLAY_HAND,
+        },
+        overlay_view: match value.get("overlayView").and_then(Value::as_str) {
+            Some("keys") => OverlayView::Keys,
+            Some("layer") => OverlayView::Layer,
+            _ => DEFAULT_OVERLAY_VIEW,
         },
         show_layer_triggers: flag(value.get("showLayerTriggers"), DEFAULT_SHOW_LAYER_TRIGGERS),
         tapping_term: clamp_tapping_term(value.get("tappingTerm")),
@@ -734,6 +750,7 @@ mod tests {
             "overlayFadedOpacity": 0.3,
             "overlayBlur": true,
             "overlayHand": "left",
+            "overlayView": "layer",
             "showLayerTriggers": true,
             "tappingTerm": 250,
             "toggleShortcut": "Ctrl+Shift+F9",
@@ -770,6 +787,16 @@ mod tests {
         // 知らない値・型が違うものは両手に戻す
         assert_eq!(hand(json!("LEFT")), OverlayHand::Both);
         assert_eq!(hand(json!(1)), OverlayHand::Both);
+    }
+
+    #[test]
+    fn オーバーレイの見せ方は_layerのほかは図() {
+        let view = |value: Value| sanitize(&json!({ "overlayView": value })).overlay_view;
+        assert_eq!(Settings::default().overlay_view, OverlayView::Keys);
+        assert_eq!(view(json!("layer")), OverlayView::Layer);
+        assert_eq!(view(json!("keys")), OverlayView::Keys);
+        assert_eq!(view(json!("Layer")), OverlayView::Keys);
+        assert_eq!(view(json!(1)), OverlayView::Keys);
     }
 
     #[test]
