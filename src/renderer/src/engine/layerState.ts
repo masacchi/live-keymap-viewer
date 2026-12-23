@@ -45,6 +45,8 @@ export interface HeldKey {
   col: number
   /** 押した瞬間のレイヤー状態で解決したキーコード。 */
   keycode: Keycode
+  /** keycodeが決まったレイヤー(透過ならたどった先)。pendingのあいだは仮。打鍵を数えるのに使う。 */
+  layer: number
   /** 押した時刻(ms)。 */
   pressedAt: number
   /** このキーが長押しで出せるレイヤー。出せないならnull。 */
@@ -243,10 +245,10 @@ export class LayerEngine {
         (other) => other !== key && this.undecided(other) && other.pressedAt <= key.pressedAt
       )
       if (waiting) continue
-      const keycode = decodeKeycode(
-        this.resolveRaw(key.row, key.col, this.computeActiveLayers()).raw
-      )
+      const resolved = this.resolveRaw(key.row, key.col, this.computeActiveLayers())
+      const keycode = decodeKeycode(resolved.raw)
       key.keycode = keycode
+      key.layer = resolved.layer
       key.holdLayer = holdLayerOf(keycode, this.config.tapDance)
       key.holdMods = holdModsOf(keycode, this.config.tapDance)
       key.tappingTerm = tappingTermOf(keycode, this.config.tapDance, this.config.tappingTerm)
@@ -278,6 +280,7 @@ export class LayerEngine {
       row,
       col,
       keycode,
+      layer: resolved.layer,
       pressedAt: now,
       holdLayer,
       holdMods: holdModsOf(keycode, this.config.tapDance),

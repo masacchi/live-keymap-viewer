@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { countNewPresses, HeatmapStore, heatLevels, totalPresses } from '@/lib/heatmap'
+import { HeatmapStore, heatLevels } from '@/lib/heatmap'
 
 describe('打鍵のヒートマップ', () => {
-  it('新しく押されたキーだけを1回ずつ数える(押しっぱなしは1回)', () => {
-    let counts: Readonly<Record<string, number>> = {}
-    counts = countNewPresses(counts, new Set(), new Set(['0,1']))
-    // 押したまま(前回と同じ)なら数えず、同じものを返す
-    expect(countNewPresses(counts, new Set(['0,1']), new Set(['0,1']))).toBe(counts)
-    counts = countNewPresses(counts, new Set(['0,1']), new Set(['0,1', '7,5']))
-    counts = countNewPresses(counts, new Set(), new Set(['0,1']))
-    expect(counts).toEqual({ '0,1': 2, '7,5': 1 })
-    expect(totalPresses(counts)).toBe(3)
-  })
-
   it('濃さは対数で縮める(よく押すキーだけが濃くなりすぎないように)', () => {
     const levels = heatLevels({ a: 1000, b: 10, c: 0 })
     expect(levels.get('a')).toBe(1)

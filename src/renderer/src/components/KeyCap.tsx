@@ -47,9 +47,9 @@ export interface KeyCapProps {
   flash?: boolean
   /**
    * ヒートマップの表示中の、このキーを押した回数と塗りの濃さ(0〜1)。表示していなければ無い。
-   * 押していないキーは回数0・濃さ0。
+   * 押していないキーは回数0・濃さ0。unusedは、割り当てがあるのに使っていないキー。
    */
-  heat?: { count: number; level: number }
+  heat?: { count: number; level: number; unused?: boolean }
   /** Shiftが効いていて、かつこのキーはShiftで文字が変わるか(KeyboardViewが絞って渡す)。変わるキーは、そちらを主にして目立たせる。 */
   shifted?: boolean
   /**
@@ -225,6 +225,7 @@ function KeyCapView({
     'key-shifted': swapShift,
     'key-knob': knob !== undefined,
     'key-heat': heat !== undefined,
+    'key-unused': heat?.unused === true,
     'key-clickable': onClick !== undefined
   })
   const mainText = swapShift ? (label.shift ?? '') : label.main

@@ -6,9 +6,8 @@ import { decodeKeycode, MOD_SHIFT } from '../keycodes/decode'
 import { type LabelContext, type LabelMode, labelForKeycode } from '../keycodes/labels'
 import { holdLayerOf } from '../keycodes/tapDance'
 import { layoutEncoderStrip, viewBoxFor } from '../layout/encoderStrip'
-import { type KeyboardGeometry, keyId, visibleKeys } from '../layout/geometry'
+import { type KeyboardGeometry, keyId, shownKeys } from '../layout/geometry'
 import { knobButtonsFor } from '../layout/knobButtons'
-import { decodeLayoutOptions } from '../layout/layoutOptions'
 import { findHandSplit, type HandSide, type KnobLabelSpan, planHandView } from '../layout/oneHand'
 import { layerColor } from '../lib/theme'
 import { joinWords, messages } from '../messages'
@@ -43,10 +42,14 @@ export interface KeyboardViewProps {
   /** 光らせるキー。キーを探すで選んだキーを打つのに押すキー(Shiftも含む)。 */
   flashKeys?: ReadonlyArray<{ row: number; col: number }>
   /**
-   * ヒートマップを重ねるときの、キー(`row,col`)ごとの押した回数と塗りの濃さ(lib/heatmap.ts)。
-   * 渡さなければ重ねない。
+   * ヒートマップを重ねるときの、キー(`row,col`)ごとの押した回数と塗りの濃さ、使っていないキー
+   * (lib/heatmap.ts)。渡さなければ重ねない。
    */
-  heat?: { counts: Readonly<Record<string, number>>; levels: ReadonlyMap<string, number> }
+  heat?: {
+    counts: Readonly<Record<string, number>>
+    levels: ReadonlyMap<string, number>
+    unused?: ReadonlySet<string>
+  }
   /**
    * 片手だけを描くとき、その側。両手ならnull(既定)。左右に分かれていないキーボードでは無視して両手で描く。
    * 出す側のキーを元の位置のまま描き、viewBoxを切り詰める(layout/oneHand.ts)。
@@ -100,14 +103,7 @@ export function KeyboardView({
     [snapshot]
   )
 
-  const layoutOptions = useMemo(
-    () => decodeLayoutOptions(snapshot.layoutOptions, snapshot.definition.layouts.labels),
-    [snapshot.layoutOptions, snapshot.definition.layouts.labels]
-  )
-  const keys = useMemo(
-    () => visibleKeys(geometry.keys, layoutOptions),
-    [geometry.keys, layoutOptions]
-  )
+  const keys = useMemo(() => shownKeys(geometry, snapshot), [geometry, snapshot])
 
   // ノブの割り当ては"↑"だけだと何の↑か分からないので、短いものには補足を足す
   const labelOf = useMemo(
@@ -258,7 +254,13 @@ export function KeyboardView({
             unlockHint={unlockSet.has(id)}
             highlight={highlightSet.has(id)}
             flash={flashSet.has(id)}
-            heat={heat && { count: heat.counts[id] ?? 0, level: heat.levels.get(id) ?? 0 }}
+            heat={
+              heat && {
+                count: heat.counts[id] ?? 0,
+                level: heat.levels.get(id) ?? 0,
+                unused: heat.unused?.has(id) ?? false
+              }
+            }
             shifted={shifted && Boolean(label.shift)}
             knob={knobs.onKeys.get(id)}
             unit={unit}

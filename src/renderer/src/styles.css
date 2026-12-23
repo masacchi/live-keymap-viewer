@@ -390,6 +390,20 @@ body.overlay .app-shell.faded {
   fill: color-mix(in srgb, var(--color-press) var(--heat, 0%), var(--color-surface));
 }
 
+/*
+ * ヒートマップで、割り当てがあるのに使っていないキー。面を抜いて破線の枠にする(色味はレイヤーだけの
+ * ものなので、形で見せる)。どの割り当てが余っているかを読めるように、字は薄くしない
+ */
+.key-unused .cap {
+  fill: var(--color-ground);
+  stroke: var(--color-muted);
+  stroke-dasharray: 2 3;
+}
+
+.key-unused .skirt {
+  display: none;
+}
+
 /* --- 状態 --- */
 
 /* モックのキー。クリックで押す/離すを切り替えられる */

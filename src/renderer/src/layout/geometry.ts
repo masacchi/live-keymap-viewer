@@ -6,7 +6,9 @@
  *   labels[4] = "e"ならエンコーダー
  *   labels[8] = "layout_index,layout_option"
  */
+import type { KeyboardSnapshot } from '../hid/vial'
 import { type KleKey, parseKle } from './kle'
+import { decodeLayoutOptions } from './layoutOptions'
 
 export interface PhysicalKey {
   row: number
@@ -199,4 +201,10 @@ export function visibleKeys(keys: PhysicalKey[], options: number[]): PhysicalKey
   return keys.filter(
     (key) => key.layoutIndex < 0 || (options[key.layoutIndex] ?? 0) === key.layoutOption
   )
+}
+
+/** 図に出すキー(いまのレイアウトの選択で隠れているものを除いたもの)。 */
+export function shownKeys(geometry: KeyboardGeometry, snapshot: KeyboardSnapshot): PhysicalKey[] {
+  const { labels } = snapshot.definition.layouts
+  return visibleKeys(geometry.keys, decodeLayoutOptions(snapshot.layoutOptions, labels))
 }

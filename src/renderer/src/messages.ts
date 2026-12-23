@@ -85,7 +85,24 @@ export const messages = {
   heatmap: {
     showing: (total: number, since: Date) =>
       `ヒートマップ: ${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}から${total.toLocaleString()}回。よく押すキーほど濃く塗っています`,
-    hide: '隠す'
+    showingLayer: (layer: string, total: number, since: Date) =>
+      `ヒートマップ(${layer}): ${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}から${total.toLocaleString()}回。よく押すキーほど濃く塗っています`,
+    scope: { label: '数える範囲', all: '全部', layer: '表示中のレイヤー' },
+    hands: (left: number) => `左手${left}% / 右手${100 - left}%`,
+    unused: (count: number) => `使っていないキー${count}個(破線)`,
+    unknown: (count: number) =>
+      `ほかに、レイヤーが分からない${count.toLocaleString()}回(前の版で数えたもの)`,
+    hide: '隠す',
+    saveCsv: 'CSVに書き出す',
+    saved: (path: string) => `CSVに書き出しました(${path})`,
+    saveFailed: 'CSVに書き出せませんでした。詳しくはログ(設定の「このアプリ」)を見てください'
+  },
+
+  /** ヒートマップのCSVの中身(lib/heatmapCsv.ts)。 */
+  heatmapCsv: {
+    columns: ['レイヤー', 'レイヤー名', '行', '列', '手', 'キー', 'キーコード', '回数'],
+    hands: { left: '左', right: '右' },
+    unknown: '不明'
   },
 
   /** PDFに書き出す(印刷用の1枚。components/PrintSheet.tsx)。 */
@@ -98,6 +115,9 @@ export const messages = {
     symbols: '記号の出し方',
     combos: 'コンボ(同時に押す)',
     macros: 'マクロ',
+    heatmap: '打鍵のヒートマップ',
+    unusedKeys: '使っていないキー',
+    presses: (count: number) => `${count.toLocaleString()}回`,
     saved: (path: string) => `PDFに書き出しました(${path})`,
     failed: 'PDFに書き出せませんでした。詳しくはログ(設定の「このアプリ」)を見てください'
   },
@@ -277,7 +297,7 @@ export const messages = {
     heatmap: '打鍵のヒートマップ',
     heatmapCount: 'キーごとに押した回数を数える',
     heatmapHint:
-      'デバイス名のメニューの「ヒートマップを表示」で、よく押すキーほど濃く塗ります。数えるのは回数だけで、打った順番は残しません。数はこのPCにだけ持ちます',
+      'デバイス名のメニューの「ヒートマップを表示」で、よく押すキーほど濃く塗ります。数えるのはキーとレイヤーごとの回数だけで、打った順番や時刻は残しません。数はこのPCにだけ持ちます。表示しているあいだは、PDFと画像にも入ります',
     heatmapTotal: (total: number, since: Date) =>
       `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}から${total.toLocaleString()}回`,
     heatmapReset: 'リセット',

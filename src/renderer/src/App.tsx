@@ -10,6 +10,7 @@
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppInfo, HidCandidate } from '../../shared/ipc'
 import { DevicePicker } from './components/DevicePicker'
+import { HeatmapBar } from './components/HeatmapBar'
 import { ImageSheet } from './components/ImageSheet'
 import { KeyboardFrame } from './components/KeyboardFrame'
 import { KeyboardView } from './components/KeyboardView'
@@ -23,7 +24,6 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { EmptyState, ErrorBanner } from './components/StatusViews'
 import { Toolbar } from './components/Toolbar'
 import { UnlockPanel } from './components/UnlockPanel'
-import { Button } from './components/ui/Button'
 import { useAppUpdate } from './hooks/useAppUpdate'
 import { useEditNotice } from './hooks/useEditNotice'
 import { useKeyHeatmap } from './hooks/useKeyHeatmap'
@@ -33,10 +33,20 @@ import { usePreview } from './hooks/usePreview'
 import { useSettings } from './hooks/useSettings'
 import { useVialKeyboard } from './hooks/useVialKeyboard'
 import { MOD_SHIFT } from './keycodes/decode'
+import { keyNameFor } from './keycodes/labels'
+import { shownKeys } from './layout/geometry'
 import { effectiveOverlayHand, findHandSplit } from './layout/oneHand'
 import { cn } from './lib/cn'
 import { copyAsPng, svgFrom } from './lib/copyImage'
-import { heatLevels, totalPresses } from './lib/heatmap'
+import {
+  countsFor,
+  handShare,
+  heatLevels,
+  totalPresses,
+  unknownCounts,
+  unusedKeys
+} from './lib/heatmap'
+import { buildHeatmapCsv } from './lib/heatmapCsv'
 import { buildPdfExport, dateStamp, keyboardName } from './lib/keymapExport'
 import { reportError } from './lib/report'
 import { layerColorVars } from './lib/theme'
@@ -184,16 +194,27 @@ export default function App(): JSX.Element {
   const colors = (uid && settings.layerColors[uid]) || []
 
   // 打鍵のヒートマップ。数えるのは設定でオンにしたときだけ、実機だけ(モックは数えない)
-  const heatmap = useKeyHeatmap(settings.keyHeatmap, keyboard.mock ? null : uid, layers)
+  const heatmap = useKeyHeatmap(settings.keyHeatmap, keyboard.mock ? null : uid, layers, engine)
   const [heatmapVisible, setHeatmapVisible] = useState(false)
+  // 数える範囲。表示中のレイヤーなら、図に出しているレイヤーに付いていく(保存はしない)
+  const [heatByLayer, setHeatByLayer] = useState(false)
+  const heatLayer = heatByLayer ? shownLayer : null
   const heatmapData = settings.keyHeatmap ? heatmap.data : null
-  const heat = useMemo(
-    () =>
-      heatmapVisible && heatmapData
-        ? { counts: heatmapData.counts, levels: heatLevels(heatmapData.counts) }
-        : undefined,
-    [heatmapVisible, heatmapData]
-  )
+  // 図と帯に出すもの。表示しているあいだだけ集計する
+  const heatView = useMemo(() => {
+    if (!heatmapVisible || !heatmapData || !geometry || !snapshot) return undefined
+    const keys = shownKeys(geometry, snapshot)
+    const counts = countsFor(heatmapData, heatLayer)
+    const unused = new Set(unusedKeys(keys, snapshot.keymap, heatmapData, heatLayer))
+    return {
+      data: heatmapData,
+      heat: { counts, levels: heatLevels(counts), unused },
+      total: totalPresses(counts),
+      unknown: totalPresses(unknownCounts(heatmapData)),
+      hands: handShare(counts, keys, handSplit)
+    }
+  }, [heatmapVisible, heatmapData, geometry, snapshot, heatLayer, handSplit])
+  const heat = heatView?.heat
   const onRename = useCallback(
     (layer: number, name: string) => {
       if (uid) setLayerName(uid, layer, name)
@@ -295,6 +316,26 @@ export default function App(): JSX.Element {
       },
       { log: 'SVGに書き出せなかった', notice: messages.image.saveFailed }
     )
+
+  const saveHeatmapCsv = async (api: NonNullable<Window['api']>): Promise<void> => {
+    if (!snapshot || !geometry || !heatmapData) return
+    try {
+      const csv = buildHeatmapCsv({
+        data: heatmapData,
+        keys: shownKeys(geometry, snapshot),
+        keymap: snapshot.keymap,
+        layerNames: names,
+        split: handSplit,
+        labelOf: keyNameFor(settings.labelMode, guide.labelContext)
+      })
+      const name = keyboardName(snapshot, keyboard.deviceLabel)
+      const saved = await api.saveText('csv', `${name}-heatmap-${dateStamp(new Date())}`, csv)
+      if (saved) setExportNotice(messages.heatmap.saved(saved))
+    } catch (error) {
+      reportError('CSVに書き出せなかった', String(error))
+      setExportNotice(messages.heatmap.saveFailed)
+    }
+  }
 
   const noticeLayer = lookup?.route.layer ?? previewLayer
   const notice = noticeLayer !== null && (
@@ -467,18 +508,25 @@ export default function App(): JSX.Element {
               : undefined
           }
         >
-          {heat && heatmapData && (
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-ink">
-              <span className="min-w-0 flex-1">
-                {messages.heatmap.showing(
-                  totalPresses(heatmapData.counts),
-                  new Date(heatmapData.since)
-                )}
-              </span>
-              <Button size="sm" onClick={() => setHeatmapVisible(false)} className="shrink-0">
-                {messages.heatmap.hide}
-              </Button>
-            </div>
+          {heatView && (
+            <HeatmapBar
+              total={heatView.total}
+              since={new Date(heatView.data.since)}
+              layer={heatLayer}
+              layerName={heatLayer === null ? undefined : names[heatLayer]}
+              unknown={heatView.unknown}
+              hands={heatView.hands}
+              unused={heatView.heat.unused.size}
+              onByLayer={setHeatByLayer}
+              onSaveCsv={
+                window.api
+                  ? () => {
+                      if (window.api) void saveHeatmapCsv(window.api)
+                    }
+                  : undefined
+              }
+              onHide={() => setHeatmapVisible(false)}
+            />
           )}
 
           {exportNotice && (
@@ -559,6 +607,8 @@ export default function App(): JSX.Element {
           keyboardName={keyboard.deviceLabel ?? snapshot.definition.name ?? 'Keyboard'}
           appVersion={appInfo?.version ?? ''}
           printedAt={printing.at}
+          // 打鍵の回数が知らないうちに人に渡らないように、図に出しているときだけ入れる
+          heatmap={heatView?.data}
         />
       )}
     </>

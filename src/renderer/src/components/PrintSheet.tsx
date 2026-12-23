@@ -7,7 +7,8 @@
  * - A4横に、レイヤーを2つずつ上下に並べる。中身の無いレイヤーは省く
  * - 図はアプリと同じ部品(KeyboardView)で、そのレイヤーを出す。押しているキーが混ざらないよう、
  *   何も押していないエンジンで描く。そのレイヤーに入るキー(Spaceなど)は縁取る
- * - 最後のページに、記号の出し方の表を置く
+ * - 記号の出し方の表を置くページを足す
+ * - ヒートマップを表示しているときは、最後に打鍵のヒートマップのページを足す
  * - 紙に刷っても読みやすいよう、地を白にした配色にする(色はstyles.cssの.print-sheetで変える)
  */
 import { type JSX, useMemo } from 'react'
@@ -16,9 +17,19 @@ import type { KeyboardSnapshot } from '../hid/vial'
 import type { KeymapGuide } from '../hooks/useKeymapGuide'
 import { formatCombo, formatMacro } from '../keycodes/dynamicEntries'
 import { keyNameFor, type LabelMode } from '../keycodes/labels'
-import type { KeyboardGeometry } from '../layout/geometry'
+import { type KeyboardGeometry, keyId, shownKeys } from '../layout/geometry'
+import { findHandSplit } from '../layout/oneHand'
+import {
+  countsFor,
+  type HeatmapData,
+  handShare,
+  heatLevels,
+  totalPresses,
+  unknownCounts,
+  unusedKeys
+} from '../lib/heatmap'
 import { type LayerColors, layerColor, layerColorVars } from '../lib/theme'
-import { messages } from '../messages'
+import { joinWords, messages } from '../messages'
 import { KeyboardView } from './KeyboardView'
 import { RouteChips } from './KeyFinder'
 
@@ -38,6 +49,8 @@ export interface PrintSheetProps {
   keyboardName: string
   appVersion: string
   printedAt: Date
+  /** 打鍵の回数。ヒートマップを表示しているときだけ渡す。 */
+  heatmap?: HeatmapData
 }
 
 export function PrintSheet({
@@ -49,7 +62,8 @@ export function PrintSheet({
   colors = [],
   keyboardName,
   appVersion,
-  printedAt
+  printedAt,
+  heatmap
 }: PrintSheetProps): JSX.Element {
   // 何も押していない状態で描く(押しているキーやTGの固定が図に混ざらないように)
   const engine = useMemo(
@@ -78,7 +92,7 @@ export function PrintSheet({
     actions.length > 0 ? [`M${index}: ${formatMacro(actions, keyName)}`] : []
   )
   const lastPage = symbols.length > 0 || combos.length > 0 || macros.length > 0
-  const total = pages.length + (lastPage ? 1 : 0)
+  const total = pages.length + (lastPage ? 1 : 0) + (heatmap ? 1 : 0)
 
   const header = (page: number) => (
     <header className="flex items-baseline justify-between text-2xs text-muted">
@@ -91,6 +105,75 @@ export function PrintSheet({
       <span>{messages.print.footer(printedAt, appVersion, page, total)}</span>
     </header>
   )
+
+  const heatmapPage = (data: HeatmapData) => {
+    const shown = shownKeys(geometry, snapshot)
+    const split = findHandSplit(geometry.keys)
+    const all = countsFor(data, null)
+    const unused = new Set(unusedKeys(shown, snapshot.keymap, data, null))
+    const unknown = totalPresses(unknownCounts(data))
+    const allHands = handShare(all, shown, split)
+    return (
+      <section className="print-page">
+        {header(total)}
+        <h2 className="text-sm font-bold text-ink">{messages.print.heatmap}</h2>
+        <p className="flex gap-4 text-xs text-muted">
+          <span>{messages.heatmap.showing(totalPresses(all), new Date(data.since))}</span>
+          {allHands && <span>{messages.heatmap.hands(allHands.leftPercent)}</span>}
+          {unused.size > 0 && <span>{messages.heatmap.unused(unused.size)}</span>}
+        </p>
+        <div className="print-keyboard">
+          <KeyboardView
+            geometry={geometry}
+            snapshot={snapshot}
+            engine={engine}
+            layers={idle}
+            labelMode={labelMode}
+            previewLayer={0}
+            layerNames={names}
+            heat={{ counts: all, levels: heatLevels(all), unused }}
+          />
+        </div>
+        <ul className="space-y-1 text-xs text-ink">
+          {layers.map(({ layer }) => {
+            const counts = countsFor(data, layer)
+            const hands = handShare(counts, shown, split)
+            const ids = new Set(unusedKeys(shown, snapshot.keymap, data, layer))
+            return (
+              <li key={layer} className="flex items-baseline gap-3 break-inside-avoid">
+                <span className="flex w-28 shrink-0 items-center gap-1.5 font-bold">
+                  <span
+                    className="size-2.5 shrink-0 rounded-sm"
+                    style={{ backgroundColor: layerColor(layer) }}
+                  />
+                  {joinWords(`L${layer}`, names[layer] ?? '')}
+                </span>
+                <span className="w-16 shrink-0 text-right tabular-nums">
+                  {messages.print.presses(totalPresses(counts))}
+                </span>
+                <span className="w-32 shrink-0 tabular-nums">
+                  {hands && messages.heatmap.hands(hands.leftPercent)}
+                </span>
+                {ids.size > 0 && (
+                  <span className="line-clamp-2 min-w-0 flex-1 text-muted">
+                    {messages.print.unusedKeys}({ids.size}):
+                    {shown.map(({ row, col }) =>
+                      ids.has(keyId(row, col)) ? (
+                        <span key={keyId(row, col)} className="ml-2 whitespace-nowrap">
+                          {keyName(snapshot.keymap[layer]?.[row]?.[col] ?? 0)}
+                        </span>
+                      ) : null
+                    )}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        {unknown > 0 && <p className="text-xs text-muted">{messages.heatmap.unknown(unknown)}</p>}
+      </section>
+    )
+  }
 
   return (
     // 色の割り当ては.print-sheet自身に付ける。画面の側(.app-shell)は兄弟の要素で、引き継げないため
@@ -132,7 +215,7 @@ export function PrintSheet({
 
       {lastPage && (
         <section className="print-page">
-          {header(total)}
+          {header(pages.length + 1)}
           {symbols.length > 0 && (
             <h2 className="text-sm font-bold text-ink">{messages.print.symbols}</h2>
           )}
@@ -169,6 +252,8 @@ export function PrintSheet({
           )}
         </section>
       )}
+
+      {heatmap && heatmapPage(heatmap)}
     </div>
   )
 }

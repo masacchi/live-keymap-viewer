@@ -166,7 +166,8 @@ tests/
   pdfExport                                   PDFに添付するkeymap.json・メタデータ・印刷用の1枚
   keyboardImage / keyboardImageView           図を単体のSVGにする規則と、画像にするために裏で描く図
   dynamicEntries                              マクロ(Vialの形式)とコンボを読む・ほどく・説明にする
-  heatmap                                     打鍵のヒートマップ(数え方・濃さ・保存)
+  heatmap                                     打鍵のヒートマップ(濃さ・保存)
+  heatmapDetail / heatmapDetailView           レイヤーごとの数え方・左右・使っていないキー・CSVと、帯・PDFのページ
   settingsSource                              設定の既定値・範囲がいまの値のままで、元と生成物が合うこと
   settingsSourceGen                           設定の生成スクリプト。生成物が古いままのコミットを止める
   pollInterval / latencyStats / paintTiming   押下を読む間隔の決め方、遅れの集計、画面に出るまでの測り方
