@@ -20,6 +20,15 @@ window.addEventListener('unhandledrejection', (event) => {
     reason instanceof Error ? reason.stack : undefined
   )
 })
+// CSPで止めた読み込みは例外にならず、上の2つでは拾えないので、別に残す。同じものが描画のたびに
+// 起きてログが埋まらないように、1回だけにする
+const violations = new Set<string>()
+document.addEventListener('securitypolicyviolation', (event) => {
+  const violation = `${event.effectiveDirective} ${event.blockedURI}`
+  if (violations.has(violation)) return
+  violations.add(violation)
+  reportError(`CSPで止めた: ${violation}`)
+})
 
 // 配色は描く前に決める。ウィンドウは読み込みが終わるまで隠してあるので、違う配色は見えない
 const colorScheme = window.matchMedia('(prefers-color-scheme: light)')

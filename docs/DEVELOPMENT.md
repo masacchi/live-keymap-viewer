@@ -343,6 +343,13 @@ cargo-xwinは、配布されているバイナリ(`taiki-e/install-action`など
 crates.ioから`cargo install`したglibc版なら十数秒で終わる。版はDockerfileの`CARGO_XWIN_VERSION`を
 CIも読む(入れたcargo-xwinもキャッシュに残るので、ビルドし直すのは初回だけ)。
 
+ジョブは`build` → `smoke` → `publish`の3つに分かれる。`smoke`はWindowsのランナーで、`build`が作ったexeを
+[scripts/smoke-win.ps1](../scripts/smoke-win.ps1)で起動し、ログに`画面を表示した`が出て、`[error]`の行が
+無いことを確かめる。通らなければ`publish`は走らず、リリースもタグもdev-buildの差し替えも起きない。
+ログと画面の画像は、実行結果の`smoke-result`に残る(画像は人が見るためのもので、合否には使わない)。
+キーボードが無いので接続はせず、接続して初めて通るもの(定義の展開のWebAssemblyなど)は確かめない。
+プルリクエストではこの検査は走らない。
+
 | きっかけ | やること |
 |---|---|
 | mainへのpush(PRのマージを含む)で、package.jsonの版のタグがまだ無い | **リリースする**。ビルドして正式リリースを作り、そのcommitに`v` + 版のタグを付ける(`v*`のタグのpushと同じ結果) |

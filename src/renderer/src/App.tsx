@@ -53,7 +53,7 @@ import {
 import { buildHeatmapCsv } from './lib/heatmapCsv'
 import { buildPdfExport, dateStamp, keyboardName } from './lib/keymapExport'
 import { effectiveOverlayView } from './lib/overlayView'
-import { reportError } from './lib/report'
+import { reportError, reportInfo } from './lib/report'
 import { layerColorVars } from './lib/theme'
 import { messages } from './messages'
 
@@ -100,6 +100,10 @@ export default function App(): JSX.Element {
   const [candidates, setCandidates] = useState<HidCandidate[] | null>(null)
   /** どのビルドが動いているか(設定パネルの隅)。ブラウザで開いたときはnullのまま。 */
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
+
+  // 画面を描けたことをログに残す。CIの起動の検査(scripts/smoke-win.ps1)はこの行を待つので、文言を
+  // 変えるときは両方直す。effectは描画に成功したときだけ走るので、真っ白や例外のときは残らない
+  useEffect(() => reportInfo('画面を表示した'), [])
 
   // オーバーレイならbodyにクラスを付けて背景を透かす
   useEffect(() => {

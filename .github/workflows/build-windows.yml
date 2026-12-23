@@ -9,6 +9,9 @@
 #   - 手動(Run workflow): 選んだブランチでビルドする。「タグ」を書けば、そのタグでリリースも作る
 #     (書かなければdev-buildを更新する)
 #
+# ジョブは3つ: build(Ubuntuで作る) → smoke(Windowsで起動して画面が出るか) → publish(載せる)。
+# 真っ白になる・起動直後に落ちるものを配らないように、smokeが通らなければ載せない。
+#
 # 作るもの: インストーラー(VelopackのSetup)と更新用のパッケージ、ポータブル版(exe単体)。
 #
 # Ubuntuで作る。package-win.mjs(cargo-xwinでクロスビルド)もpack-win.mjs(vpk)もLinuxで
@@ -36,8 +39,11 @@ jobs:
     # Rustの初回ビルド(キャッシュが無いとき)に10分ほどかかる
     timeout-minutes: 45
     permissions:
-      # リリースを作るため
-      contents: write
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      label: ${{ steps.meta.outputs.label }}
+      dev_args: ${{ steps.meta.outputs.dev_args }}
     env:
       # CIではコミットしないので、huskyのフックは入れない
       HUSKY: '0'
@@ -186,6 +192,107 @@ jobs:
           cp dist/win32-x64/LiveKeymapViewer.exe "dist/artifacts/$name-$LABEL-win-x64-portable.exe"
           ls -l dist/releases dist/artifacts
 
+      - name: 起動の検査に渡す
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-exe
+          path: dist/win32-x64/LiveKeymapViewer.exe
+          if-no-files-found: error
+          # 全部のジョブを流し直すと、前の回の同じ名前が残っているため
+          overwrite: true
+
+      - name: 載せるものを渡す
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            dist/releases
+            dist/artifacts
+          if-no-files-found: error
+          overwrite: true
+
+  # ビルドしたexeをWindowsで起動し、画面が描けることだけを見る(キーボードは無いので接続しない)。
+  # ビルドし直さず、配るものと同じexeを起動する
+  smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-exe
+          path: dist/win32-x64
+
+      # ランナーのイメージの一覧にWebView2は載っていないので、無ければ入れる
+      - name: WebView2を確かめる
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+          if ($version) {
+            "WebView2 $version"
+          } else {
+            'WebView2が無いので入れる'
+            $setup = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            Start-Process $setup -ArgumentList '/silent', '/install' -Wait
+          }
+
+      - name: 起動して画面が出ることを確かめる
+        shell: pwsh
+        env:
+          # 開発版はログの置き場所が違う(src-tauri/src/main.rsのDATA_DIR_NAME)
+          DATA_NAME: ${{ needs.build.outputs.dev_args == '--dev' && 'live-keymap-viewer-dev' || 'live-keymap-viewer' }}
+        run: ./scripts/smoke-win.ps1 -Exe dist/win32-x64/LiveKeymapViewer.exe -DataName $env:DATA_NAME -OutDir smoke
+
+      # 合否はログで決める。画像は、見た目がおかしくないかを人が見るためのもの
+      - name: ログと画面の画像を残す
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-result
+          path: smoke
+          if-no-files-found: ignore
+          overwrite: true
+
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # リリースを作るため
+      contents: write
+    steps:
+      # vpkの版(.devcontainer/Dockerfile)を読むため
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist
+
+      # vpkを使うのは正式リリースだけ(開発版はghで載せる)
+      - uses: actions/setup-dotnet@v4
+        if: needs.build.outputs.tag != ''
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: vpk(VelopackのCLI)を入れる
+        if: needs.build.outputs.tag != ''
+        run: |
+          version=$(sed -n 's/^ARG VPK_VERSION=//p' .devcontainer/Dockerfile)
+          dotnet tool install --global vpk --version "$version"
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
       # 入っているアプリは、最新の正式リリースのreleases.win.jsonを見て更新する
       # (src-tauri/src/updater.rs)。正式リリースに載せるのはvpk upload github。リリースの一覧と
       # パッケージを、アプリが読む名前のまま載せる。dev-buildはプレリリースなので、リリース版の
@@ -193,8 +300,8 @@ jobs:
       - name: リリース・成果物に載せる
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          LABEL: ${{ steps.meta.outputs.label }}
+          TAG: ${{ needs.build.outputs.tag }}
+          LABEL: ${{ needs.build.outputs.label }}
         run: |
           if [ -n "$TAG" ]; then
             # リリースの本文に、前の正式リリースからのcommitの一覧を載せる(vpkが作るリリースは本文が
