@@ -51,7 +51,7 @@ import {
   VIAL_PROTOCOL_DYNAMIC,
   VIAL_PROTOCOL_MATRIX_TESTER
 } from './constants'
-import type { SendOptions, Transport } from './transport'
+import { matchesEcho, type PollSpec, type SendOptions, type Transport } from './transport'
 import { decompressDefinition } from './xz'
 
 export class ProtocolError extends Error {}
@@ -159,36 +159,36 @@ type StepReporter = (done: number, total: number) => void
 const LONG: SendOptions = { retries: 20, timeoutMs: 500 }
 
 /**
- * このリクエストへの応答かどうかを見分ける関数を作る。
+ * 応答の先頭の何バイトが要求と同じになるか(照合に使う。SendOptions.echo)。
  *
  * VIAコマンドはファームが`data[0]`にコマンドIDをそのまま残す(`via.c`は
- * `command_data = &data[1]`以降にしか書かない)ので、それで照合できる。
- * Vialコマンド(0xFE)は`msg[0]`から上書きしてしまうため照合できない。
+ * `command_data = &data[1]`以降にしか書かない)ので、それで照合できる。値の取得(0x02)はサブIDも、
+ * バッファ(0x12・0x0E)はオフセットと大きさもそのまま返ってくるので、そこまで比べて厳密に弾く。
+ * Vialコマンド(0xFE)は`msg[0]`から上書きしてしまうため照合できない(0を返す)。
  * 幸い0xFE系は読み込み時にしか使わず、ポーリングの本流には出てこない。
  */
-function validatorFor(request: readonly number[]): ((data: Uint8Array) => boolean) | undefined {
+export function echoLength(request: ArrayLike<number>): number {
   const id = request[0]
-  if (id === CMD_VIA_VIAL_PREFIX) return undefined
-  if (id === CMD_VIA_GET_KEYBOARD_VALUE) {
-    return (data) => data[0] === id && data[1] === request[1]
-  }
-  if (id === CMD_VIA_KEYMAP_GET_BUFFER || id === CMD_VIA_MACRO_GET_BUFFER) {
-    // オフセットとサイズもそのまま返ってくるので、取り違えを厳密に弾ける
-    return (data) =>
-      data[0] === id && data[1] === request[1] && data[2] === request[2] && data[3] === request[3]
-  }
-  return (data) => data[0] === id
+  if (id === CMD_VIA_VIAL_PREFIX) return 0
+  if (id === CMD_VIA_GET_KEYBOARD_VALUE) return 2
+  if (id === CMD_VIA_KEYMAP_GET_BUFFER || id === CMD_VIA_MACRO_GET_BUFFER) return 4
+  return 1
 }
 
-/** リクエストを組み立てて投げる。応答の照合はここで一括して付ける。 */
+/**
+ * リクエストを組み立てて投げる。応答の照合はここで一括して付ける。WebHidTransportとモックは関数(validate)で、
+ * デスクトップ版のRustのキューはバイト数(echo)で照合するので、同じ条件を両方の形で渡す。
+ */
 function send(
   transport: Transport,
   request: readonly number[],
   options: SendOptions = LONG
 ): Promise<Uint8Array> {
+  const echo = echoLength(request)
   return transport.send(new Uint8Array(request), {
     ...options,
-    validate: validatorFor(request)
+    echo,
+    validate: echo === 0 ? undefined : (data) => matchesEcho(request, data, echo)
   })
 }
 
@@ -567,16 +567,32 @@ export function decodeMatrixState(data: Uint8Array, rows: number, cols: number):
   return matrix
 }
 
+/** 押下を読む要求と、その待ち方。1回ずつ読むとき(getMatrixState)も、読み続けるとき(matrixPollSpec)も同じ。 */
+const MATRIX_REQUEST = [CMD_VIA_GET_KEYBOARD_VALUE, VIA_SWITCH_MATRIX_STATE]
+const MATRIX_OPTIONS = { retries: 3, timeoutMs: 200 } satisfies SendOptions
+
 export async function getMatrixState(
   transport: Transport,
   rows: number,
   cols: number
 ): Promise<boolean[][]> {
-  const data = await send(transport, [CMD_VIA_GET_KEYBOARD_VALUE, VIA_SWITCH_MATRIX_STATE], {
-    retries: 3,
-    timeoutMs: 200
-  })
+  const data = await send(transport, MATRIX_REQUEST, MATRIX_OPTIONS)
   return decodeMatrixState(data, rows, cols)
+}
+
+/**
+ * 押下を読み続ける要求(Transport.startPolling)。読み続ける側は応答の32バイト全体を比べて、変わったら知らせる。
+ * ファームは要求の上に押下を書いて返し、残りは要求のまま(0)なので、押下が変わらなければ応答も変わらない
+ * (docs/PROTOCOL.md §2)。retryDelayMsは、読めなかったあと次を投げるまでの待ち(セッションが決める)。
+ */
+export function matrixPollSpec(retryDelayMs: number): PollSpec {
+  return {
+    request: new Uint8Array(MATRIX_REQUEST),
+    echo: echoLength(MATRIX_REQUEST),
+    timeoutMs: MATRIX_OPTIONS.timeoutMs,
+    retries: MATRIX_OPTIONS.retries,
+    retryDelayMs
+  }
 }
 
 /** vial-guiのMatrixTest.valid()と同じ条件。 */

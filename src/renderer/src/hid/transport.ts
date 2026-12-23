@@ -24,6 +24,86 @@ export interface SendOptions {
    * falseを返したパケットは捨てて、タイムアウトまで待ち続ける。
    */
   validate?: (data: Uint8Array) => boolean
+  /**
+   * 応答の先頭のこのバイト数が要求と同じなら、このリクエストへの応答とみなす(validateと同じ条件を、
+   * 関数ではなく数で表したもの)。デスクトップ版はRustのキューが照合するので、関数は渡せずこちらを使う
+   * (hid/nativeTransport.ts)。0なら照合しない。vial.tsのsend()がvalidateと一緒に付ける。
+   */
+  echo?: number
+  /**
+   * 遅い接続での裏の確認: 読み続けている押下を、この回数読んでから送る。押下を読み続けているのが
+   * Rustのとき(startPollingがあるとき)だけ使う。画面の側で読み続けているときは、セッションが自分で待つ
+   * (KeyboardSession.pacedTransport)。
+   */
+  pace?: number
+}
+
+/** 応答の先頭のechoバイトが、要求と同じか(SendOptions.echo)。 */
+export function matchesEcho(request: ArrayLike<number>, data: Uint8Array, echo: number): boolean {
+  if (data.length < echo) return false
+  for (let i = 0; i < echo; i++) if (data[i] !== (request[i] ?? 0)) return false
+  return true
+}
+
+/** 1ms刻みの箱の、0でないものだけ。Rustが読んだ分の集計(src-tauri/src/poll.rsのBins)。 */
+export interface LatencyBins {
+  /** [ms, 回数]。msの小さい順。 */
+  counts: ReadonlyArray<readonly [number, number]>
+  /** 丸めない最大(ms)。空ならnull。 */
+  max: number | null
+}
+
+/** 読み続けている側(Rust)が1秒ごとに送る集計(src-tauri/src/poll.rsのStatsBatch)。 */
+export interface PollStats {
+  /** 読めた回数。 */
+  reads: number
+  /** 応答が前の回から変わった回数。 */
+  changes: number
+  /** 読む間隔を切り替えた回数。 */
+  switches: number
+  /** いまの間隔の目標(ms)。 */
+  targetMs: number
+  /** 覚えている往復時間(ms)。測っていなければnull。 */
+  roundTripMs: number | null
+  /** 読む間隔(前に読めた回の要求を出してから、この回の要求を出すまで)。 */
+  interval: LatencyBins
+  /** 往復。応答が変わった回。 */
+  roundTripChanged: LatencyBins
+  /** 往復。変わらなかった回。 */
+  roundTripUnchanged: LatencyBins
+}
+
+/** 読み続ける要求(Transport.startPolling)。 */
+export interface PollSpec {
+  /** 送るバイト列(32バイト以内)。 */
+  request: Uint8Array
+  /** 照合のバイト数(SendOptions.echo)。 */
+  echo: number
+  /** 待つ時間の最低値(ms)。 */
+  timeoutMs: number
+  /** 1回読むのに投げる回数。 */
+  retries: number
+  /** 読めなかった(時間切れ)あと、次を投げるまでの待ち(ms)。 */
+  retryDelayMs: number
+}
+
+/**
+ * 読み続けている側からの知らせ。atは読み続けている側の時計(ms)で、画面の時計とは原点が違う
+ * (session/clockBridge.tsで直す)。
+ */
+export type PollEvent =
+  /** 応答。最初の1回・応答が変わったとき・読めなかったあとで読めたときに来る。 */
+  | { kind: 'data'; data: Uint8Array; at: number }
+  /** 読めなかった(時間切れ)。読み続けている。 */
+  | { kind: 'timeout'; at: number; error: TransportError }
+  /** 書けない・読めない。読み続けるのはやめた。 */
+  | { kind: 'failed'; error: Error }
+  /** 1秒ごとの集計。 */
+  | { kind: 'stats'; at: number; stats: PollStats }
+
+export interface PollHandle {
+  /** 読み続けるのをやめる。止めたあとに届いた知らせは渡さない。二重に呼んでもよい。 */
+  stop(): Promise<void>
 }
 
 export interface Transport {
@@ -39,6 +119,14 @@ export interface Transport {
   close(): Promise<void>
   /** 32バイト以内のリクエストを送り、32バイトのレスポンスを返す。 */
   send(request: Uint8Array, options?: SendOptions): Promise<Uint8Array>
+  /**
+   * 読み続ける口(任意)。同じ要求を送り続け、応答が変わったときなどだけlistenerに知らせる。
+   * 読んでいるあいだに頼まれたsendは、同じキューに並ぶ(取り違えない)。始め直すと前のものと差し替える。
+   *
+   * デスクトップ版(NativeTransport)だけが持つ。無ければセッションが画面の側で読み続ける
+   * (ブラウザのWebHIDとモック)。
+   */
+  startPolling?(spec: PollSpec, listener: (event: PollEvent) => void): Promise<PollHandle>
 }
 
 export class TransportError extends Error {}

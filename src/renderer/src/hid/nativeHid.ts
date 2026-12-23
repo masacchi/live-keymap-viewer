@@ -7,8 +7,13 @@
  * 往復(transport.tsのWebHidTransport)は、ブラウザのWebHIDと同じコードのまま動く。
  *
  * Rustを呼ぶところはNativeHidBackendにまとめてある(platform/tauri.ts)。テストでは偽物に差し替える。
+ *
+ * 要求の往復と押下の読み取りは、WebHIDの形(sendReport / inputreport)ではなく、Rustの1本のキュー
+ * (NativeQueueBackend。src-tauri/src/link.rs)を通す(hid/nativeTransport.ts)。WebHIDの形も残してあるが、
+ * デスクトップ版では使わない(書いたものはRustのキューに並び、応答はinputreportとして届く)。
  */
 import type { HidCandidate } from '../../../shared/ipc'
+import type { PollSpec, PollStats } from './transport'
 
 /** Rustから来るデバイスの情報(src-tauri/src/hid.rsのHidDeviceInfo)。 */
 export interface NativeHidInfo {
@@ -22,6 +27,45 @@ export interface NativeHidInfo {
   usage: number
   /** Bluetoothで接続しているか(パスから判断する。src-tauri/src/hid.rs)。 */
   bluetooth: boolean
+}
+
+/** Rustのキューに渡す送り方(src-tauri/src/link.rsのSendOptions)。 */
+export interface NativeSendOptions {
+  timeoutMs: number
+  retries: number
+  /** 応答の先頭のこのバイト数が要求と同じなら自分宛て。0なら照合しない。 */
+  echo: number
+  /** 読み続けている押下をこの回数読んでから送る。0なら待たない。 */
+  pace: number
+}
+
+/** 1回の要求の結果(src-tauri/src/link.rsのSendOutcome)。 */
+export type NativeSendOutcome =
+  | { kind: 'ok'; data: Uint8Array; roundTripMs: number | null }
+  /** 時間切れ。相手が詰まっているだけかもしれない。 */
+  | { kind: 'timeout'; roundTripMs: number | null }
+  /** 書けない・読めない・閉じた。待っても直らない。 */
+  | { kind: 'failed'; message: string }
+
+/** 読み続けているRustからの知らせ(src-tauri/src/poll.rsのPollEvent)。atMsはリンクを開いてからのms。 */
+export type NativePollEvent =
+  | { kind: 'data'; data: Uint8Array; atMs: number }
+  | { kind: 'timeout'; atMs: number }
+  | { kind: 'failed'; message: string }
+  | { kind: 'stats'; atMs: number; stats: PollStats }
+
+/** Rustの1本のキュー(src-tauri/src/link.rs)。handleはopenが返したもの。 */
+export interface NativeQueueBackend {
+  /** 1つ送って、照合に合う応答を待つ。requestは32バイト。 */
+  send(handle: number, request: Uint8Array, options: NativeSendOptions): Promise<NativeSendOutcome>
+  /** 読み続ける(読み続けているものがあれば差し替える)。止めるときに使う番号を返す。 */
+  startPolling(
+    handle: number,
+    spec: PollSpec,
+    onEvent: (event: NativePollEvent) => void
+  ): Promise<number>
+  /** 読み続けるのをやめる。番号が違えば(差し替えたあとなら)何もしない。 */
+  stopPolling(handle: number, pollId: number): Promise<void>
 }
 
 export interface NativeHidBackend {
@@ -41,6 +85,8 @@ export interface NativeHidBackend {
     connect(device: NativeHidInfo): void
     disconnect(device: NativeHidInfo): void
   }): () => void
+  /** Rustの1本のキュー。デスクトップ版は必ず持つ。無ければWebHIDの形で話す(hid/nativeTransport.tsのopenTransport)。 */
+  queue?: NativeQueueBackend
 }
 
 /** `HIDDevice`のうち、アプリが使うところ。 */
@@ -64,6 +110,16 @@ export class NativeHidDevice extends EventTarget {
 
   get opened(): boolean {
     return this.handle !== null
+  }
+
+  /** 開いているときの、Rustのハンドル。NativeTransportがキューに渡す。 */
+  get openHandle(): number | null {
+    return this.handle
+  }
+
+  /** Rustの1本のキュー。無ければ(古い偽物)WebHIDの形で話す。 */
+  get queue(): NativeQueueBackend | undefined {
+    return this.backend.queue
   }
 
   get productName(): string {

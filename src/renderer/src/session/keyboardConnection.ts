@@ -29,7 +29,8 @@
 import type { ReportLevel } from '../../../shared/ipc'
 import { type ProbeResult, pickResponsiveDevice } from '../hid/deviceProbe'
 import { MockTransport } from '../hid/mockTransport'
-import { isVialDevice, type Transport, VIAL_HID_FILTERS, WebHidTransport } from '../hid/transport'
+import { openTransport } from '../hid/nativeTransport'
+import { isVialDevice, type Transport, VIAL_HID_FILTERS } from '../hid/transport'
 import type { DefinitionCache, KeymapCache } from '../hid/vial'
 import { messages } from '../messages'
 import {
@@ -353,7 +354,8 @@ export class KeyboardConnection {
         (results.length > 1 ? ` (候補${results.length}個中${answered}個が応答)` : '')
     )
 
-    const open = this.options.openTransport ?? ((d: HIDDevice) => new WebHidTransport(d))
+    // デスクトップ版はRustのキュー(NativeTransport)、ブラウザはWebHidTransport
+    const open = this.options.openTransport ?? openTransport
     this.device = device
     await this.attach(open(device), true)
   }

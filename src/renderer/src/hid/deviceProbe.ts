@@ -11,7 +11,7 @@
  * BLE(十数〜数十ms)より優先される。
  */
 import { CMD_VIA_VIAL_PREFIX, CMD_VIAL_GET_KEYBOARD_ID } from './constants'
-import { WebHidTransport } from './transport'
+import { openTransport } from './nativeTransport'
 
 /**
  * 1候補あたりの待ち時間。答えない候補にかかる時間は最大これ × PROBE_RETRIES。
@@ -36,12 +36,15 @@ export interface ProbeResult {
 /** VIAのファームが、知らないコマンドに返す値(via.cのid_unhandled)。 */
 const VIA_UNHANDLED = 0xff
 
-/** 1台に問い合わせて、答えるかどうかと往復時間を返す。確認したら閉じる。 */
+/**
+ * 1台に問い合わせて、答えるかどうかと往復時間を返す。確認したら閉じる。
+ * デスクトップ版ではRustのキューを通す(openTransport)。
+ */
 export async function probeDevice(
   device: HIDDevice,
   now: () => number = () => performance.now()
 ): Promise<ProbeResult> {
-  const transport = new WebHidTransport(device)
+  const transport = openTransport(device)
   try {
     await transport.open()
     const started = now()

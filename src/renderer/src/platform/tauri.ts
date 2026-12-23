@@ -14,7 +14,14 @@ import { type EventCallback, listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import type { AppInfo, HidCandidate, RendererApi, UpdateStatus } from '../../../shared/ipc'
 import type { GrantedDevice, Settings, WindowMode } from '../../../shared/settings'
-import { NativeHid, type NativeHidBackend, type NativeHidInfo } from '../hid/nativeHid'
+import {
+  NativeHid,
+  type NativeHidBackend,
+  type NativeHidInfo,
+  type NativePollEvent,
+  type NativeQueueBackend,
+  type NativeSendOutcome
+} from '../hid/nativeHid'
 import type { HidLike } from '../session/keyboardConnection'
 
 declare const __BUILD_TIME__: string | undefined
@@ -68,6 +75,34 @@ function subscribe<T>(event: string, handler: EventCallback<T>, own = false): ()
   }
 }
 
+/** Rustから来る形。バイト列は数の配列で届く(src-tauri/src/link.rs・poll.rs)。 */
+type WireBytes<T> = T extends { data: Uint8Array } ? Omit<T, 'data'> & { data: number[] } : T
+
+/** Rustの1本のキュー(src-tauri/src/link.rs)をつなぐ。 */
+function createQueueBackend(): NativeQueueBackend {
+  return {
+    send: async (handle, request, options) => {
+      const outcome = await invoke<WireBytes<NativeSendOutcome>>('hid_send', {
+        handle,
+        data: Array.from(request),
+        options
+      })
+      return outcome.kind === 'ok' ? { ...outcome, data: Uint8Array.from(outcome.data) } : outcome
+    },
+    startPolling: (handle, spec, onEvent) => {
+      const channel = new Channel<WireBytes<NativePollEvent>>()
+      channel.onmessage = (event) =>
+        onEvent(event.kind === 'data' ? { ...event, data: Uint8Array.from(event.data) } : event)
+      return invoke<number>('hid_poll_start', {
+        handle,
+        spec: { ...spec, request: Array.from(spec.request) },
+        onEvent: channel
+      })
+    },
+    stopPolling: (handle, pollId) => invoke('hid_poll_stop', { handle, id: pollId })
+  }
+}
+
 function createHidBackend(chooser: DeviceChooser): NativeHidBackend {
   return {
     devices: (grantedOnly) => invoke('hid_devices', { grantedOnly }),
@@ -85,6 +120,7 @@ function createHidBackend(chooser: DeviceChooser): NativeHidBackend {
     },
     write: (handle, data) => invoke('hid_write', { handle, data: Array.from(data) }),
     close: (handle) => invoke('hid_close', { handle }),
+    queue: createQueueBackend(),
     subscribe: ({ connect, disconnect }) => {
       const stops = [
         subscribe<NativeHidInfo>('hid-connect', (event) => connect(event.payload)),
