@@ -21,7 +21,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         /** その画面で一番押してほしいもの。1画面に1つまで。 */
-        primary: 'bg-ink font-semibold text-ink-inverse hover:bg-white',
+        primary: 'bg-ink font-semibold text-on-ink hover:bg-ink-strong',
         secondary: 'bg-surface text-ink hover:bg-line-soft',
         /** 目立たせたくないもの(やめる・閉じる)。 */
         ghost: 'text-muted hover:bg-line-soft hover:text-ink'

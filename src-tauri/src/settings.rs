@@ -48,6 +48,15 @@ pub enum LabelMode {
     Us,
 }
 
+/// 通常ウィンドウの配色(src/shared/settings.tsのThemeMode)。オーバーレイは設定によらずダーク。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    System,
+    Dark,
+    Light,
+}
+
 /// ウィンドウの位置と大きさ(論理ピクセル)。
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Bounds {
@@ -210,6 +219,7 @@ pub struct GrantedDevice {
 pub struct Settings {
     pub mode: WindowMode,
     pub label_mode: LabelMode,
+    pub theme: ThemeMode,
     pub normal_bounds: Bounds,
     pub overlay_bounds: Bounds,
     pub overlay_opacity: f64,
@@ -380,6 +390,12 @@ pub fn sanitize(raw: &Value) -> Settings {
             Some("jis") => LabelMode::Jis,
             Some("us") => LabelMode::Us,
             _ => DEFAULT_LABEL_MODE,
+        },
+        theme: match value.get("theme").and_then(Value::as_str) {
+            Some("system") => ThemeMode::System,
+            Some("dark") => ThemeMode::Dark,
+            Some("light") => ThemeMode::Light,
+            _ => DEFAULT_THEME,
         },
         normal_bounds: sanitize_bounds(value.get("normalBounds")).unwrap_or(DEFAULT_NORMAL_BOUNDS),
         overlay_bounds: sanitize_bounds(value.get("overlayBounds"))
@@ -704,6 +720,7 @@ mod tests {
         let raw = json!({
             "mode": "overlay",
             "labelMode": "us",
+            "theme": "light",
             "normalBounds": { "x": 10, "y": 20, "width": 800, "height": 400 },
             "overlayBounds": { "x": -1200, "y": 0, "width": 600, "height": 300 },
             "overlayOpacity": 0.5,
@@ -722,6 +739,19 @@ mod tests {
         let settings = sanitize(&raw);
         // 書き出したものを読み直しても同じになる(ファイルの往復で値が変わらない)
         assert_eq!(serde_json::to_value(&settings).unwrap(), raw);
+    }
+
+    #[test]
+    fn 配色は_system_lightのほかはダーク() {
+        for (value, expected) in [
+            (json!("system"), ThemeMode::System),
+            (json!("light"), ThemeMode::Light),
+            (json!("dark"), ThemeMode::Dark),
+            (json!("Light"), ThemeMode::Dark),
+            (json!(1), ThemeMode::Dark),
+        ] {
+            assert_eq!(sanitize(&json!({ "theme": value })).theme, expected);
+        }
     }
 
     #[test]

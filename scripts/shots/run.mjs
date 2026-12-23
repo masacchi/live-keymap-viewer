@@ -2,6 +2,7 @@
  * モックを動かして、状態ごとに画面を撮る。
  *
  *   npm run shots                               … .shots/latestに撮る
+ *   SHOTS_THEME=light npm run shots             … 通常ウィンドウをライトで撮る
  *   npm run shots -- --out .shots/before        … 撮る先を変える
  *   npm run shots -- --compare .shots/before    … 撮ったあと、前の結果と画素で比べる
  *

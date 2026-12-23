@@ -48,7 +48,11 @@ describe('項目を足す', () => {
     // serde_jsonは1と1.0を別の値として比べるので、f64の項目は小数点を付けて書く
     expect(out.rust).toContain('"fontScale": 1.0\n')
     expect(out.rust).toContain('    "fontScale",\n')
-    expect(out.rust).toContain('RENDERER_SETTINGS_KEYS: [&str; 11]')
+    // 一覧の長さは、いまの項目の数に足した1つ分(数を決め打ちにすると、設定を足すたびにここが落ちる)
+    const before = Object.values(source.settings).filter(
+      (item) => (item as { renderer?: boolean }).renderer
+    ).length
+    expect(out.rust).toContain(`RENDERER_SETTINGS_KEYS: [&str; ${before + 1}]`)
   })
 
   it('画面から変えない項目は、一覧に出さない', () => {

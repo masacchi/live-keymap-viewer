@@ -13,6 +13,10 @@ export * from './settings.generated'
 
 export type WindowMode = 'normal' | 'overlay'
 export type LabelMode = 'jis' | 'us'
+/** 通常ウィンドウの配色。オーバーレイはいつもダーク(後ろのぼかしの色味をそろえるため)。 */
+export type ThemeMode = 'system' | 'dark' | 'light'
+/** 選ぶ順。 */
+export const THEME_MODES = ['system', 'dark', 'light'] as const satisfies ReadonlyArray<ThemeMode>
 /**
  * オーバーレイで出す手。左右に分かれたキーボードで、片側だけを出す(layout/oneHand.ts)。
  * 通常ウィンドウはいつも両手。分かれていないキーボードでは効かない。
@@ -38,6 +42,8 @@ export interface GrantedDevice {
 export interface Settings {
   mode: WindowMode
   labelMode: LabelMode
+  /** 通常ウィンドウの配色(`system`はOSに合わせる)。 */
+  theme: ThemeMode
   normalBounds: Bounds
   overlayBounds: Bounds
   /** オーバーレイの不透明度(OVERLAY_OPACITY_MIN〜OVERLAY_OPACITY_MAX)。 */

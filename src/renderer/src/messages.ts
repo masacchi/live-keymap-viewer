@@ -154,6 +154,12 @@ export const messages = {
     options: { both: '両手', left: '左手', right: '右手' }
   },
 
+  /** 通常ウィンドウの配色の選択(components/ThemePicker.tsx)。 */
+  theme: {
+    label: '配色',
+    options: { system: 'OSに合わせる', dark: 'ダーク', light: 'ライト' }
+  },
+
   keyboardView: {
     label: (layer: number, name?: string) =>
       `レイヤー${layer}${name ? `(${name})` : ''}のキーマップ`
@@ -236,6 +242,9 @@ export const messages = {
     layerNamesHint:
       '名前はキーの色帯とツールバーに出ます。番号をクリックすると色を選べます。どちらもキーボードごとに覚えていて、名前は空にすると消えます',
     connectToName: 'キーボードに接続すると付けられます',
+    appearance: '表示',
+    themeHint:
+      '通常ウィンドウの配色です。オーバーレイは、後ろの画面と重ねて読めるように、いつもダークで出します',
     toolbar: 'ツールバー',
     showLayerTriggers: 'レイヤーの行き方を添える',
     showLayerTriggersHint:

@@ -19,6 +19,7 @@
   "settings": {
     "mode": { "type": "enum", "rust": "WindowMode", "default": "normal", "renderer": false },
     "labelMode": { "type": "enum", "rust": "LabelMode", "default": "jis", "renderer": true },
+    "theme": { "type": "enum", "rust": "ThemeMode", "default": "dark", "renderer": true },
     "normalBounds": { "type": "bounds", "default": "DEFAULT_BOUNDS", "renderer": false },
     "overlayBounds": { "type": "bounds", "default": "DEFAULT_BOUNDS", "renderer": false },
     "overlayOpacity": {

@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, nativeImage } from 'electron'
+import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron'
 
 const WIDTH = 1180
 const HEIGHT = 620
@@ -163,11 +163,15 @@ async function overlayScenes(page) {
 async function shoot(mode, out) {
   process.env.SHOTS_WINDOW_MODE = mode
   const overlay = mode === 'overlay'
+  // 撮るPCのOSの配色で絵が変わらないように、ここで決める。SHOTS_THEME=lightなら通常ウィンドウを
+  // ライトで撮る(オーバーレイは、アプリと同じくいつもダーク)
+  const light = !overlay && process.env.SHOTS_THEME === 'light'
+  nativeTheme.themeSource = light ? 'light' : 'dark'
   const win = new BrowserWindow({
     width: WIDTH,
     height: HEIGHT,
     show: false,
-    backgroundColor: overlay ? '#5a7a9a' : '#121518',
+    backgroundColor: overlay ? '#5a7a9a' : light ? '#ffffff' : '#121518',
     webPreferences: {
       offscreen: true,
       contextIsolation: false,

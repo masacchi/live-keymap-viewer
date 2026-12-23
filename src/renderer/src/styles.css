@@ -31,6 +31,13 @@
   /* 明るい地(レイヤー色・押下の黄色・主ボタン)の上に載せる文字 */
   --color-ink-inverse: #101315;
   /*
+   * 主ボタンなど、inkの地の上に載せる文字。inkはライトで暗くなるので、ink-inverse(明るい色の上に
+   * 載せる、いつも暗い色)とは分ける
+   */
+  --color-on-ink: #101315;
+  /* inkより一段強い色(主ボタンのhoverと、Shiftで変わる文字) */
+  --color-ink-strong: #ffffff;
+  /*
    * 記号キー。色で塗るとレイヤーの色(特に記号レイヤーのL2)とまぎれるので、色味(色相)は
    * レイヤーだけに使い、記号キーは一段明るい面と明るい枠で見せる。
    */
@@ -44,6 +51,12 @@
    * 光ったままだと、打ち続けるあいだ明るい面がちらついて目が疲れる
    */
   --color-press-settled: #d4a927;
+  /*
+   * 押下の黄の縁(押した瞬間と、押し続けているあいだ)。ダークは面と同じ色。ライトは白地との
+   * 差が小さいので、暗い縁にする
+   */
+  --color-press-line: var(--color-press);
+  --color-press-settled-line: var(--color-press-settled);
   /*
    * レイヤーの色。値は下の--layer-palette-Nに置き、ここは指すだけにする。レイヤーの色を選ぶときに、
    * 囲む要素でこの変数を上書きする(lib/theme.tsのlayerColorVars)。値もここに置くと、
@@ -92,7 +105,7 @@
 
 /*
  * レイヤーの色の値。番号の意味は変えない(選んだ色を番号で保存しているため)。
- * 値を変えるときは、押下の黄色や、ほかの選べる色(lib/theme.tsのLAYER_COLOR_CHOICES)と
+ * 値を変えるときは、下のライトの値も決めて、押下の黄色や、ほかの選べる色(lib/theme.tsのLAYER_COLOR_CHOICES)と
  * 紛れないことを確かめる。
  */
 :root {
@@ -106,6 +119,60 @@
   --layer-palette-7: #8fa8ef;
   --layer-palette-8: #e3c56a;
   --layer-palette-9: #9ad4c8;
+  /* キーの厚み(.skirt)に混ぜる黒の割合 */
+  --skirt-shade: 55%;
+}
+
+/*
+ * ===== ライトの配色 =====
+ *
+ * 通常ウィンドウのライト(data-themeはlib/theme.tsのfollowColorSchemeが付ける)と、いつも白地の
+ * 印刷用の1枚で使う。部品はこの変数で色を決めているので、上書きすれば同じ部品のまま描ける。
+ * @themeと上の--layer-palette-Nに勝てるように、その後に、@layerの外に置く。
+ *
+ * レイヤーの色は、色相はダークとほぼ同じで、白との比3以上と、ink-inverseの文字との比4.5以上の
+ * 両方を満たす明るさにする。
+ */
+:root[data-theme="light"],
+.print-sheet {
+  --color-ground: #ffffff;
+  --color-surface: #f3f5f6;
+  --color-surface-2: #fafbfb;
+  --color-raised: #e4e8ea;
+  --color-ink: #16191b;
+  --color-on-ink: #ffffff;
+  --color-ink-strong: #000000;
+  --color-muted: #5a646a;
+  --color-faint: #8a949a;
+  --color-line: #aab3b8;
+  --color-line-soft: #d3d9dc;
+  --color-sym-fill: #e2e8eb;
+  --color-sym-line: #7d8a91;
+  --color-sym-ink: #0e1113;
+  --color-shift-ink: #3c464d;
+  --color-press: #f0b400;
+  --color-press-settled: #dca300;
+  --color-press-line: #8a6500;
+  --color-press-settled-line: #8a6500;
+  /* 「白に近い色」は白地で見えないので、暗い色にする(色味を付けないのはダークと同じ) */
+  --color-unlock: #16191b;
+  --color-ok: #0b7a53;
+  --color-warn: #8a5a00;
+  --color-danger: #be123c;
+
+  --layer-palette-0: #767f83;
+  --layer-palette-1: #c97a26;
+  --layer-palette-2: #1ea2a8;
+  --layer-palette-3: #9875ea;
+  --layer-palette-4: #db4b71;
+  --layer-palette-5: #268f45;
+  --layer-palette-6: #c34fc2;
+  --layer-palette-7: #537bd9;
+  --layer-palette-8: #a58e2f;
+  --layer-palette-9: #659c90;
+
+  /* 明るい面に黒を多く混ぜると、厚みが濃い灰の帯になって重く見えるので、薄くする */
+  --skirt-shade: 25%;
 }
 
 html,
@@ -243,7 +310,7 @@ body.overlay .app-shell.faded {
  * 全キーに掛けるより軽い。押すと本体が沈んでこれに重なり、「押し込まれた」と分かる
  */
 .skirt {
-  fill: color-mix(in srgb, #000 55%, var(--color-surface));
+  fill: color-mix(in srgb, #000 var(--skirt-shade), var(--color-surface));
 }
 
 /*
@@ -360,7 +427,7 @@ body.overlay .app-shell.faded {
  * 速く何度も点滅させると、目がちかちかする
  */
 .key-flash .cap {
-  stroke: var(--color-press);
+  stroke: var(--color-press-line);
   stroke-width: 3.5;
   animation: key-flash 0.7s ease-in-out 4 alternate;
 }
@@ -383,7 +450,7 @@ body.overlay .app-shell.faded {
 }
 
 .key-shifted .main {
-  fill: #ffffff;
+  fill: var(--color-ink-strong);
   font-weight: 800;
 }
 
@@ -393,7 +460,7 @@ body.overlay .app-shell.faded {
 
 .key-pressed .cap {
   fill: var(--color-press-settled);
-  stroke: var(--color-press-settled);
+  stroke: var(--color-press-settled-line);
   /* 押しているあいだは淡く光らせる。色だけより、離れて見ても押下が拾いやすい */
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-press) 45%, transparent));
   /* 押した瞬間は黄色、押し続けると少しだけ暗く落ち着く(下のpress-settle) */
@@ -416,7 +483,7 @@ body.overlay .app-shell.faded {
 @keyframes press-settle {
   from {
     fill: var(--color-press);
-    stroke: var(--color-press);
+    stroke: var(--color-press-line);
   }
 }
 
@@ -516,25 +583,9 @@ body.overlay .app-shell.faded {
   /* 背景の色も刷る(既定では、ブラウザは印刷で背景を省く) */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
-  background: #ffffff;
+  /* 紙に刷っても読みやすいよう、配色はいつもライト(上の「ライトの配色」) */
+  background: var(--color-ground);
   color: var(--color-ink);
-  /*
-   * 紙に刷っても読みやすいよう、地を白にした配色にする。キーの部品(.capなど)も文字もこの変数で
-   * 色を決めているので、ここで上書きすれば中身は同じ部品のまま描ける。レイヤーの色はそのまま
-   */
-  --color-ground: #ffffff;
-  --color-surface: #f3f5f6;
-  --color-surface-2: #fafbfb;
-  --color-raised: #e4e8ea;
-  --color-ink: #16191b;
-  --color-muted: #5a646a;
-  --color-faint: #8a949a;
-  --color-line: #aab3b8;
-  --color-line-soft: #d3d9dc;
-  --color-sym-fill: #e2e8eb;
-  --color-sym-line: #7d8a91;
-  --color-sym-ink: #0e1113;
-  --color-shift-ink: #3c464d;
 }
 
 /* A4横の1ページ。余白はここで持つ(PDFに印刷するときの余白は0にしてある) */

@@ -172,6 +172,8 @@ tests/
   latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
   layerColors / layerColorsView               レイヤーの色の割り当てとCSS変数、色を選ぶ部品
+  lightTheme / lightThemeView /               配色の切り替え(印刷中は無視すること)と、配色を選ぶ部品
+  colorSchemePrint
 
 src-tauri/src/*.rsの#[cfg(test)]              設定の検証・画面外からの復帰・ログの時刻など
                                               (npm run check:rustで動く)。link.rs / poll.rsは、キュー・
@@ -213,6 +215,8 @@ npm run shots -- --out .shots/before          # 変える前に撮る
 npm run shots -- --compare .shots/before      # .shots/latestに撮って、前と画素で比べる
 ```
 
+- 配色はダークで撮る(撮るPCのOSの配色で絵が変わらないように)。`SHOTS_THEME=light npm run shots`で、
+  通常ウィンドウをライトで撮る(オーバーレイはダークのまま)
 - 撮るあいだはアニメーションとtransitionを止めるので、同じコードなら同じ絵になる。
   アンロックの進み具合(`02-unlocking-progress`)だけは、撮った瞬間でバーが少しずれる
 - 画面は開発用のElectron(Chromium)で描く。WindowsのWebView2と同じChromiumなので、見た目はそろう
@@ -405,12 +409,15 @@ L0と一致することを確かめるテストがある。
 - **色はすべて[`styles.css`](../src/renderer/src/styles.css)の冒頭の`@theme`**。`--color-surface`を足すと
   `bg-surface` / `text-surface` / `border-surface` … がそのまま使える。任意値(`text-[var(--…)]`)や
   Tailwindの既定色(`bg-rose-500`など)は直に書かない
+- **色のトークンを足すときは、ライトの値も決める**(`styles.css`の`:root[data-theme="light"], .print-sheet`。
+  PDFもこの値で書き出す)。`#ffffff`のような値を部品やキーの規則に直に書くと、ライトで読めなくなる
 - レイヤー色は番号で決まるのでクラスにできない。[`lib/theme.ts`](../src/renderer/src/lib/theme.ts)の
   `layerColor(n)`をstyleに渡す
 - レイヤーの色を足す・変えるときは、`styles.css`の`--layer-palette-N`を直す(`--color-layer-N`はそれを指すだけ)。
   **番号の意味は変えない**(選んだ色を番号でsettings.jsonに保存している)。数を増やすなら
   `settings.source.json`の`LAYER_COLOR_COUNT`も、選べる色を変えるなら`lib/theme.ts`の`LAYER_COLOR_CHOICES`と
-  `messages.layerColor.names`も直す
+  `messages.layerColor.names`も直す。ライトの値は、白との比3以上・`ink-inverse`の文字との比4.5以上・
+  押下の黄との色の差(OKLabの距離×100)10以上を保つ
 - クラスの組み立ては[`lib/cn.ts`](../src/renderer/src/lib/cn.ts)の`cn()`。条件つきは
   `cn('…', active && '…')`、ぶつかるクラスは後ろが勝つ。独自の文字サイズを`@theme`に足すときの
   注意も同じファイルにある
@@ -483,7 +490,8 @@ Tap Dance無しのキーボードで、読み込み → 描画 → 押下 → �
 3. [`shared/settings.ts`](../src/shared/settings.ts)の`Settings`に型と説明を足す(選択肢なら、その型も)
 4. [`src-tauri/src/settings.rs`](../src-tauri/src/settings.rs)の`Settings`と`sanitize`に足す(選択肢なら
    enumも)。**検証はこちらだけ**。壊れた値は生成した`DEFAULT_*`に戻す。同じファイルの`#[cfg(test)]`に
-   テストを足す
+   テストを足す。**同じ`#[cfg(test)]`の`正しい値はそのまま通す`の`raw`にも、足した項目を1行足す**(入力と書き出した
+   結果が完全に一致することを見るテストなので、無いと落ちる。既定でない値を書いて往復を確かめる)
 5. 画面では[`hooks/useSettings.ts`](../src/renderer/src/hooks/useSettings.ts)の`settings`で読み、
    `update({ 項目: 値 })`で変える。コマンドは足さなくてよい(`settings_update`の1つで、Rustが変えて
    よい項目だけを取り出して検証する)。スライダーの範囲には生成した`*_MIN` / `*_MAX`を使う

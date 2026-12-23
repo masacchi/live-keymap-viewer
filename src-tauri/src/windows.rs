@@ -25,8 +25,8 @@ use crate::hid::{CLOSE_WAIT, HidBridge, wait_closed};
 use crate::logfile;
 use crate::settings::{
     Bounds, CropAnchor, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, OverlayCrop, Settings, SettingsStore,
-    SnapTarget, WindowMode, cropped_min_width, ensure_on_screen, patch, recrop_bounds, snap_bounds,
-    uncrop_bounds,
+    SnapTarget, ThemeMode, WindowMode, cropped_min_width, ensure_on_screen, patch, recrop_bounds,
+    snap_bounds, uncrop_bounds,
 };
 
 /// モードを切り替えるとき、古いウィンドウがキーボードを解放するのを待つ上限。
@@ -35,9 +35,6 @@ const HID_RELEASE_TIMEOUT: Duration = Duration::from_millis(600);
 
 /// クリック透過中に、カーソルの位置を画面へ送る間隔(下のstart_cursor_forwarding)。
 const CURSOR_FORWARD_INTERVAL: Duration = Duration::from_millis(33);
-
-/// 通常ウィンドウの背景(styles.cssの地の色)。読み込むまでの一瞬に白が出ないように。
-const NORMAL_BACKGROUND: Color = Color(0x11, 0x15, 0x1a, 0xff);
 
 /// WebView2に渡す起動オプション。
 ///
@@ -230,13 +227,27 @@ impl WindowManager {
         }
     }
 
-    /// 保存した設定のうち、ウィンドウに効くもの(後ろのぼかし)を反映する。
-    /// 通常ウィンドウでは何もしない(次にオーバーレイを作るときに使う)。
+    /// 保存した設定のうち、ウィンドウに効くもの(配色と、オーバーレイの後ろのぼかし)を反映する。
+    /// ぼかしは、通常ウィンドウでは何もしない(次にオーバーレイを作るときに使う)。
     ///
     /// 濃さ(overlayOpacity)はウィンドウには掛けず、画面が中身に掛ける(App.tsx)。
     /// ウィンドウごと薄くすると、ぼかしも薄くなって、ぼけていない後ろの画面が透けるため。
     pub fn apply_settings(&self, settings: &Settings) {
+        self.apply_theme(settings);
         self.apply_blur(settings);
+    }
+
+    /// ウィンドウの配色を合わせる。画面(prefers-color-scheme)とタイトルバーが一緒に変わる。
+    /// 同じ値なら何も起きない(taoが比べる)ので、前の値は覚えない。
+    fn apply_theme(&self, settings: &Settings) {
+        // set_themeの中でThemeChangedが来るので、ロックを放してから呼ぶ
+        let (window, mode) = {
+            let state = self.lock();
+            (state.window.clone(), state.live_mode)
+        };
+        if let Some(window) = window {
+            let _ = window.set_theme(window_theme(mode, settings.theme));
+        }
     }
 
     /// いま画面が図を濃く表示しているかを受け取る。薄くしているあいだはぼかしを外す。
@@ -430,7 +441,7 @@ impl WindowManager {
         let bounds = ensure_on_screen(requested, &work_areas(&self.app));
 
         let replacing = Mutex::new(replacing);
-        let mut builder =
+        let builder =
             WebviewWindowBuilder::new(&self.app, &label, WebviewUrl::App("index.html".into()))
                 .title(crate::channel::TITLE)
                 .visible(false)
@@ -444,9 +455,8 @@ impl WindowManager {
                 .shadow(!overlay)
                 .skip_taskbar(overlay)
                 .always_on_top(overlay)
-                // 画面は暗い配色だけで作ってある。OSがライトテーマだと、後ろのぼかし(アクリル)まで
-                // ライトの色味で描かれるので、ウィンドウの配色を暗い方に固定する
-                .theme(Some(Theme::Dark))
+                // 画面はこの配色(prefers-color-scheme)に付いていく(renderer/src/lib/theme.ts)
+                .theme(window_theme(mode, settings.theme))
                 .additional_browser_args(BROWSER_ARGS)
                 .on_page_load(move |window, payload| {
                     if payload.event() != PageLoadEvent::Finished {
@@ -463,9 +473,6 @@ impl WindowManager {
                         let _ = old.destroy();
                     }
                 });
-        if !overlay {
-            builder = builder.background_color(NORMAL_BACKGROUND);
-        }
         let window = match builder.build() {
             Ok(window) => window,
             Err(error) => {
@@ -476,6 +483,10 @@ impl WindowManager {
 
         if overlay {
             set_backdrop(&window, settings.overlay_blur);
+        } else if let Ok(theme) = window.theme() {
+            // 「OSに合わせる」の結果は作るまで分からないので、作ってから付ける(まだ隠れている)。
+            // 大きさを変えるときは、画面が追いつくまでの端にこの色が見える
+            let _ = window.set_background_color(Some(background_for(theme)));
         }
 
         // モード切り替え中に古いウィンドウから届くイベントで取り違えないよう、
@@ -498,11 +509,32 @@ impl WindowManager {
                         .save(patch(bounds_key(mode), json!(uncrop_bounds(bounds, crop, anchor))));
                 }
             }
+            WindowEvent::ThemeChanged(theme) if mode == WindowMode::Normal => {
+                let _ = this.set_background_color(Some(background_for(*theme)));
+            }
             // メインスレッドで来るので、閉じ終わりは待たない
             WindowEvent::Destroyed => drop(hid.close_owned_by(this.label())),
             _ => {}
         });
         Some(window)
+    }
+}
+
+/// ウィンドウの配色。NoneはOSに合わせる。オーバーレイは設定によらずダーク
+/// (ライトだと、後ろのぼかし(アクリル)までライトの色味になる)。
+fn window_theme(mode: WindowMode, theme: ThemeMode) -> Option<Theme> {
+    match (mode, theme) {
+        (WindowMode::Overlay, _) | (WindowMode::Normal, ThemeMode::Dark) => Some(Theme::Dark),
+        (WindowMode::Normal, ThemeMode::Light) => Some(Theme::Light),
+        (WindowMode::Normal, ThemeMode::System) => None,
+    }
+}
+
+/// 通常ウィンドウの背景(styles.cssの--color-groundと同じ色)。
+fn background_for(theme: Theme) -> Color {
+    match theme {
+        Theme::Light => Color(0xff, 0xff, 0xff, 0xff),
+        _ => Color(0x12, 0x15, 0x18, 0xff),
     }
 }
 
@@ -583,4 +615,19 @@ fn set_backdrop(window: &WebviewWindow, on: bool) {
     }
     #[cfg(not(windows))]
     let _ = (window, on);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn オーバーレイはいつもダーク_通常ウィンドウは設定どおり() {
+        for theme in [ThemeMode::System, ThemeMode::Dark, ThemeMode::Light] {
+            assert_eq!(window_theme(WindowMode::Overlay, theme), Some(Theme::Dark));
+        }
+        assert_eq!(window_theme(WindowMode::Normal, ThemeMode::System), None);
+        assert_eq!(window_theme(WindowMode::Normal, ThemeMode::Dark), Some(Theme::Dark));
+        assert_eq!(window_theme(WindowMode::Normal, ThemeMode::Light), Some(Theme::Light));
+    }
 }

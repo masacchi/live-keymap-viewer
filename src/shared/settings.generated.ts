@@ -24,6 +24,7 @@ export const TAPPING_TERM_MAX = 500
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'normal',
   labelMode: 'jis',
+  theme: 'dark',
   normalBounds: DEFAULT_BOUNDS,
   overlayBounds: DEFAULT_BOUNDS,
   overlayOpacity: 0.82,
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
 /** 画面から変えてよい項目。ほかはRustが専用の手順で書く。 */
 export const RENDERER_SETTINGS_KEYS = [
   'labelMode',
+  'theme',
   'overlayOpacity',
   'overlayAutoFade',
   'overlayFadedOpacity',

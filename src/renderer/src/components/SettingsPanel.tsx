@@ -2,6 +2,7 @@
  * 設定パネル(ツールバーの「設定」から開く)。
  *
  * - レイヤー名 … ツールバーのレイヤーをダブルクリックしても付けられる
+ * - 表示 … 通常ウィンドウの配色
  * - ツールバー … レイヤーの行き方を番号の横に並べるか(既定は出さない。ツールチップには出る)
  * - 長押しの判定時間 … キーボードの設定と合わせる(ずれると表示だけ早く / 遅く切り替わる)
  * - オーバーレイの濃さ・自動フェード・後ろのぼかし・表示する手 … オーバーレイに入らなくても変えられる
@@ -24,7 +25,8 @@ import {
   type Settings,
   type SettingsPatch,
   TAPPING_TERM_MAX,
-  TAPPING_TERM_MIN
+  TAPPING_TERM_MIN,
+  type ThemeMode
 } from '../../../shared/settings'
 import type { AppUpdate } from '../hooks/useAppUpdate'
 import type { HoldMode } from '../keycodes/tapDance'
@@ -34,6 +36,7 @@ import { type LayerColors, layerColor } from '../lib/theme'
 import { messages } from '../messages'
 import { HandPicker } from './HandPicker'
 import { LayerColorPicker } from './LayerColorPicker'
+import { ThemePicker } from './ThemePicker'
 import { Button } from './ui/Button'
 import { PercentSlider, Slider } from './ui/Slider'
 
@@ -86,6 +89,8 @@ export interface SettingsPanelProps {
    * 通常ウィンドウはいつも両手なので、変えても目の前の図は変わらない。
    */
   hand?: OverlayHand
+  /** 通常ウィンドウの配色。変えられるときだけ渡す(渡さなければ選択を出さない)。 */
+  theme?: ThemeMode
   /** 後ろのぼかしが使えるか(Windowsのときだけ)。 */
   blurSupported: boolean
   /** どのビルドが動いているか。取れていなければ欄を出さない(ブラウザで開いたとき)。 */
@@ -235,6 +240,7 @@ export function SettingsPanel({
   onForgetDevice,
   blurSupported,
   hand,
+  theme,
   appInfo,
   update,
   onCheckUpdate,
@@ -322,6 +328,16 @@ export function SettingsPanel({
           <p className="text-2xs text-muted">{messages.settings.connectToName}</p>
         )}
       </Section>
+
+      {theme && (
+        <Section title={messages.settings.appearance}>
+          <div className="flex items-center gap-2 text-xs text-ink">
+            <span className="w-20 shrink-0">{messages.theme.label}</span>
+            <ThemePicker value={theme} onChange={(next) => onChange({ theme: next })} />
+          </div>
+          <p className="text-2xs text-muted">{messages.settings.themeHint}</p>
+        </Section>
+      )}
 
       <Section title={messages.settings.toolbar}>
         <label className="flex items-start gap-2 text-xs text-ink">

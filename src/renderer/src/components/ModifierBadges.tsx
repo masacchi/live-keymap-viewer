@@ -29,7 +29,7 @@ export function ModifierBadges({ mods }: { mods: number }): JSX.Element {
             data-on={on}
             className={cn(
               'rounded-md border px-1.5 py-0.5 text-2xs font-bold leading-none transition-colors',
-              on ? 'border-ink bg-ink text-ink-inverse' : 'border-line-soft text-faint'
+              on ? 'border-ink bg-ink text-on-ink' : 'border-line-soft text-faint'
             )}
           >
             {/* 狭いウィンドウでは頭文字だけ(C / S / A / W) */}

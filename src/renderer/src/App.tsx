@@ -347,6 +347,7 @@ export default function App(): JSX.Element {
                 onForgetDevice={canSave ? forgetDevice : undefined}
                 blurSupported={BLUR_SUPPORTED}
                 hand={handSplit ? settings.overlayHand : undefined}
+                theme={canSave ? settings.theme : undefined}
                 appInfo={appInfo}
                 update={appInfo ? appUpdate.update : undefined}
                 onCheckUpdate={appUpdate.check}

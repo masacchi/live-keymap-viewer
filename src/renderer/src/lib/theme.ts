@@ -1,5 +1,5 @@
 /**
- * 色トークンのうち、JSから組み立てるもの。値そのものはstyles.cssの@themeにある。
+ * 色トークンのうち、JSで扱うもの(レイヤーの色と、ライト / ダークの切り替え)。値そのものはstyles.cssにある。
  *
  * レイヤー色はレイヤー番号で決まるので、クラス名(`bg-layer-${n}`)にはできない
  * (Tailwindはソースに書かれたクラス名しか拾わない)。代わりにCSS変数をstyleに渡す。
@@ -54,4 +54,37 @@ export function layerColorVars(colors: LayerColors): CSSProperties {
 export function layerColor(layer: number): string {
   if (layer < LAYER_COLOR_COUNT) return `var(--color-layer-${layer})`
   return `var(--color-layer-${layer}, var(--layer-palette-${layer % LAYER_COLOR_COUNT}))`
+}
+
+/** MediaQueryListのうち使うところ(テストで差し替えるため)。 */
+export interface ColorSchemeQuery {
+  readonly matches: boolean
+  addEventListener(type: 'change', listener: () => void): void
+  removeEventListener(type: 'change', listener: () => void): void
+}
+
+/**
+ * ウィンドウの配色(`prefers-color-scheme: light`)を`data-theme`に写し、変わったら付いていく。
+ * 戻り値を呼ぶとやめる。
+ *
+ * どちらの配色にするかはRustがウィンドウの配色で決めるので、画面は設定を読まない
+ * (読み終わるまでの一瞬に、違う配色が出ないように)。
+ *
+ * `printing`がtrueのあいだの変化は無視する。Chromiumは印刷(PDFの書き出し)のあいだ
+ * prefers-color-schemeをライトにするので、付いていくと画面まで明るくなる。
+ */
+export function followColorScheme(
+  query: ColorSchemeQuery,
+  root: { dataset: { theme?: string } },
+  printing: () => boolean = () => false
+): () => void {
+  const apply = (): void => {
+    root.dataset.theme = query.matches ? 'light' : 'dark'
+  }
+  const onChange = (): void => {
+    if (!printing()) apply()
+  }
+  apply()
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
 }

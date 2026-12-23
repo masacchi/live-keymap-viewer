@@ -44,6 +44,7 @@ describe('いまの値から変えない', () => {
     expect(settings.DEFAULT_SETTINGS).toEqual({
       mode: 'normal',
       labelMode: 'jis',
+      theme: 'dark',
       normalBounds: bounds,
       overlayBounds: bounds,
       overlayOpacity: 0.82,
@@ -77,6 +78,7 @@ describe('いまの値から変えない', () => {
     expect([...settings.RENDERER_SETTINGS_KEYS].sort()).toEqual(
       [
         'labelMode',
+        'theme',
         'tappingTerm',
         'toggleShortcut',
         'keyHeatmap',

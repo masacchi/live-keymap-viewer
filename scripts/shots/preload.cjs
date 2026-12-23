@@ -7,6 +7,7 @@ const mode = process.env.SHOTS_WINDOW_MODE === 'overlay' ? 'overlay' : 'normal'
 const settings = {
   mode,
   labelMode: 'jis',
+  theme: process.env.SHOTS_THEME === 'light' ? 'light' : 'dark',
   overlayOpacity: 0.82,
   overlayAutoFade: true,
   overlayFadedOpacity: 0.2,

@@ -2,7 +2,7 @@
 // 生成元: src/shared/settings.source.json
 // 再生成: npm run gen:settings
 
-use super::{Bounds, LabelMode, OverlayHand, WindowMode};
+use super::{Bounds, LabelMode, OverlayHand, ThemeMode, WindowMode};
 
 /// ウィンドウの位置と大きさの既定(論理ピクセル)。
 pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
@@ -13,6 +13,7 @@ pub const LAYER_COLOR_COUNT: usize = 10;
 
 pub const DEFAULT_MODE: WindowMode = WindowMode::Normal;
 pub const DEFAULT_LABEL_MODE: LabelMode = LabelMode::Jis;
+pub const DEFAULT_THEME: ThemeMode = ThemeMode::Dark;
 pub const DEFAULT_NORMAL_BOUNDS: Bounds = DEFAULT_BOUNDS;
 pub const DEFAULT_OVERLAY_BOUNDS: Bounds = DEFAULT_BOUNDS;
 /// 下限より薄くすると、操作パネルごと見えなくなって戻せなくなる。
@@ -35,8 +36,9 @@ pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
 pub const DEFAULT_KEY_HEATMAP: bool = false;
 
 /// 画面から変えてよい項目。ほかは専用の手順で書く。
-pub const RENDERER_SETTINGS_KEYS: [&str; 10] = [
+pub const RENDERER_SETTINGS_KEYS: [&str; 11] = [
     "labelMode",
+    "theme",
     "overlayOpacity",
     "overlayAutoFade",
     "overlayFadedOpacity",
@@ -53,6 +55,7 @@ pub const RENDERER_SETTINGS_KEYS: [&str; 10] = [
 pub const DEFAULTS_JSON: &str = r#"{
   "mode": "normal",
   "labelMode": "jis",
+  "theme": "dark",
   "normalBounds": { "x": 80, "y": 80, "width": 1180, "height": 620 },
   "overlayBounds": { "x": 80, "y": 80, "width": 1180, "height": 620 },
   "overlayOpacity": 0.82,
