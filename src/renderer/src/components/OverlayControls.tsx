@@ -13,6 +13,8 @@ import { type JSX, type PointerEvent, useCallback, useEffect, useRef, useState }
 import type { SnapTarget } from '../../../shared/ipc'
 import {
   OVERLAY_FADED_OPACITY_MAX,
+  OVERLAY_FADED_OPACITY_MIN,
+  OVERLAY_OPACITY_MAX,
   OVERLAY_OPACITY_MIN,
   type OverlayHand,
   type OverlaySettings,
@@ -194,7 +196,7 @@ export function OverlayControls({
             label={messages.overlay.opacity}
             value={settings.overlayOpacity}
             min={OVERLAY_OPACITY_MIN}
-            max={1}
+            max={OVERLAY_OPACITY_MAX}
             onChange={(overlayOpacity) => onChange({ overlayOpacity })}
           />
 
@@ -213,7 +215,7 @@ export function OverlayControls({
               title={messages.overlay.fadedOpacityHint}
               zeroLabel={messages.overlay.fadedHidden}
               value={settings.overlayFadedOpacity}
-              min={0}
+              min={OVERLAY_FADED_OPACITY_MIN}
               max={OVERLAY_FADED_OPACITY_MAX}
               onChange={(overlayFadedOpacity) => onChange({ overlayFadedOpacity })}
               disabled={!settings.overlayAutoFade}

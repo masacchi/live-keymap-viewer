@@ -37,9 +37,10 @@ Vialキーボード(Cornix LP)の押しているキーとレイヤーをリア�
   vial-qmk / vial-guiに加えてRMKのソース(タグ`rmk-v0.8.3`)でも確認し、docs/PROTOCOL.mdに書く。
   両者で違うところ(アンロックのカウンタなど)は、どちらでも動くように作る。
   `MockTransport`はファームと同じバイト並びで答えること
-- `*.generated.ts`は手で直さない(`scripts/gen-*.py`で作り直す)
+- `*.generated.*`は手で直さない(`scripts/gen-*`で作り直す)
 - CSSのキーキャップは「基本 → 種類 → 状態」の順を崩さない(同じ詳細度なので後に書いた方が勝つ)
-- 設定の範囲・既定値は`src/shared/settings.ts`と`src-tauri/src/settings.rs`の2か所にある。変えるときは両方
+- 設定の範囲・既定値・画面から変えてよい項目は`src/shared/settings.source.json`に書き、`npm run gen:settings`で作り直す。
+  型と検証は`settings.ts` / `settings.rs`に手で書く(docs/DEVELOPMENT.md)
 - 画面はTauriを直接呼ばない。Rustとのやり取りは`src/renderer/src/platform/tauri.ts`だけで行う
 - インストーラーのパッケージID(`live-keymap-viewer`)は変えない(変えると、入っているものが更新されない)。
   開発版(mainへのpushでCIが作る)は`-dev`の付いた別のアプリにしている(docs/DEVELOPMENT.md「開発版とリリース版」)。

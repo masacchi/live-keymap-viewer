@@ -1,5 +1,5 @@
 /**
- * 設定の生成スクリプト(scripts/gen-settings.mjs。docs/design/settings-source.md)。
+ * 設定の生成スクリプト(scripts/gen-settings.mjs。docs/ARCHITECTURE.md §6)。
  *
  * 1つ目のdescribeが、元と生成物が食い違ったままコミットされるのを止める検査を兼ねる
  * (`npm run check`はテストも走らせるので、コミット時とCIの両方で効く)。

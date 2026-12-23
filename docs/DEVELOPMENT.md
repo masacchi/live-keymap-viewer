@@ -45,6 +45,7 @@ Windowsで実機を相手に動かすときは、WSLで`npm run deploy:win`を�
 | `npm run diag:hid` | WindowsのHID APIからCornixのインターフェースを調べ、Vialが答えるかと往復時間を見る(アプリには触らない) |
 | `npm run shots` | モックを動かして、状態ごとに画面を撮る(下記)。`-- --compare <前の出力>`で画素を比べる |
 | `npm run gen:icon` | `assets/icon.svg`から`icon.png`と`icon.ico`を作り直す([§6](#生成ファイルを作り直す)) |
+| `npm run gen:settings` | `src/shared/settings.source.json`から、設定の範囲・既定値をTSとRustに作る([§6](#生成ファイルを作り直す)) |
 
 ### ビルドの構成
 
@@ -165,6 +166,8 @@ tests/
   pdfExport                                   PDFに添付するkeymap.json・メタデータ・印刷用の1枚
   dynamicEntries                              マクロ(Vialの形式)とコンボを読む・ほどく・説明にする
   heatmap                                     打鍵のヒートマップ(数え方・濃さ・保存)
+  settingsSource                              設定の既定値・範囲がいまの値のままで、元と生成物が合うこと
+  settingsSourceGen                           設定の生成スクリプト。生成物が古いままのコミットを止める
   pollInterval / latencyStats / paintTiming   押下を読む間隔の決め方、遅れの集計、画面に出るまでの測り方
   latencySession                              間隔の切り替えと遅れのログを、セッションと接続を通して
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
@@ -466,23 +469,30 @@ Tap Dance無しのキーボードで、読み込み → 描画 → 押下 → �
 
 ### 設定の項目を足す
 
-1. [`shared/settings.ts`](../src/shared/settings.ts)の`Settings`・`DEFAULT_SETTINGS`(画面が使う型と既定値)
-2. [`src-tauri/src/settings.rs`](../src-tauri/src/settings.rs)の`Settings`と`sanitize`。**検証はこちらだけ**。
-   壊れた値が来たら既定値に戻すこと。同じファイルの`#[cfg(test)]`にテストを足す
-3. 画面から変えるなら、両方の`RENDERER_SETTINGS_KEYS`に足す。コマンドは足さなくてよい
-   (`settings_update`の1つで、Rustが変えてよい項目だけを取り出して検証する)
-4. 画面では[`hooks/useSettings.ts`](../src/renderer/src/hooks/useSettings.ts)の`settings`で読み、
-   `update({ 項目: 値 })`で変える
-5. ウィンドウに効かせるもの(ぼかしなど)なら、[`src-tauri/src/windows.rs`](../src-tauri/src/windows.rs)の
-   `apply_settings`で反映する
+1. [`shared/settings.source.json`](../src/shared/settings.source.json)に項目を書く
+   (型・既定値・範囲・画面から変えてよいか)
+2. `npm run gen:settings`で作り直す。生成物もコミットする
+3. [`shared/settings.ts`](../src/shared/settings.ts)の`Settings`に型と説明を足す(選択肢なら、その型も)
+4. [`src-tauri/src/settings.rs`](../src-tauri/src/settings.rs)の`Settings`と`sanitize`に足す(選択肢なら
+   enumも)。**検証はこちらだけ**。壊れた値は生成した`DEFAULT_*`に戻す。同じファイルの`#[cfg(test)]`に
+   テストを足す
+5. 画面では[`hooks/useSettings.ts`](../src/renderer/src/hooks/useSettings.ts)の`settings`で読み、
+   `update({ 項目: 値 })`で変える。コマンドは足さなくてよい(`settings_update`の1つで、Rustが変えて
+   よい項目だけを取り出して検証する)。スライダーの範囲には生成した`*_MIN` / `*_MAX`を使う
+6. ウィンドウに効かせるもの(ぼかしなど)なら[`src-tauri/src/windows.rs`](../src-tauri/src/windows.rs)の
+   `apply_settings`、撮影の画面にも出るなら[`scripts/shots/preload.cjs`](../scripts/shots/preload.cjs)にも足す
+
+項目を足すと、`tests/settingsSource.test.ts`の「いまの値から変えない」も落ちるので、そこにも1行足す。
+既定値を意図せず変えたことに気付くための写しである。範囲や既定値を**変えるだけ**なら、1と2とこのテストで済む。
 
 ### 生成ファイルを作り直す
 
-`*.generated.ts`は手で直さない。
+`*.generated.*`は手で直さない。
 
 ```bash
 python3 scripts/gen-keycodes.py   # vial-guiのkeycodes_v6.py → keycodes/table.generated.ts
 python3 scripts/gen-mock.py       # .vil + 定義JSON → mock/cornix.generated.ts
+npm run gen:settings              # settings.source.json → settings.generated.ts / settings.generated.rs
 ```
 
 `gen-keycodes.py`はvial-guiの`main`ブランチから取ってくるので、ネットワークが要る。

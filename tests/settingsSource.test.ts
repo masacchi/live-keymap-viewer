@@ -1,6 +1,6 @@
 /**
  * 設定の範囲と既定値の元(src/shared/settings.source.json)と、そこから作ったTS・Rustが合っていること
- * (docs/design/settings-source.md)。
+ * (docs/ARCHITECTURE.md §6)。
  *
  * 生成のスクリプトは通さず、生成物の中身を元と突き合わせる。スクリプトが間違えていれば、
  * 作り直しても直らずにここで落ちる。

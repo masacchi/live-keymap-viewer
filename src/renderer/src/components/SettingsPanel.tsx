@@ -16,6 +16,8 @@ import {
   DEFAULT_TOGGLE_SHORTCUT,
   LAYER_NAME_MAX_LENGTH,
   OVERLAY_FADED_OPACITY_MAX,
+  OVERLAY_FADED_OPACITY_MIN,
+  OVERLAY_OPACITY_MAX,
   OVERLAY_OPACITY_MIN,
   type OverlayHand,
   type OverlaySettings,
@@ -360,7 +362,7 @@ export function SettingsPanel({
           label={messages.settings.opacity}
           value={settings.overlayOpacity}
           min={OVERLAY_OPACITY_MIN}
-          max={1}
+          max={OVERLAY_OPACITY_MAX}
           onChange={(overlayOpacity) => onChange({ overlayOpacity })}
           className="gap-2 text-xs text-ink"
           labelClassName="w-20"
@@ -383,7 +385,7 @@ export function SettingsPanel({
           title={messages.settings.fadedOpacityHint}
           zeroLabel={messages.settings.fadedHidden}
           value={settings.overlayFadedOpacity}
-          min={0}
+          min={OVERLAY_FADED_OPACITY_MIN}
           max={OVERLAY_FADED_OPACITY_MAX}
           onChange={(overlayFadedOpacity) => onChange({ overlayFadedOpacity })}
           disabled={!settings.overlayAutoFade}

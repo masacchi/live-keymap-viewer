@@ -3,8 +3,8 @@
 //! 設定ファイルは人が手で直すこともあるし、古い版のアプリが書いたものが残っていることもある。
 //! 読み込んだ値は信用せず、項目ごとに検証し、不正な項目だけ既定値に戻す。
 //!
-//! 型・既定値・範囲は画面側のsrc/shared/settings.tsにもある(画面はそれで表示とスライダーの
-//! 範囲を決める)。**範囲や既定値を変えるときは両方を直す。**検証そのものはこちらだけが行う。
+//! 範囲と既定値はsrc/shared/settings.source.jsonから作る(画面もそれで表示とスライダーの範囲を
+//! 決めるので、同じ値を使う)。検証そのものはこちらだけが行う。
 //!
 //! **ディスクへの書き込みはまとめる。**設定はスライダーからも来るので、つまみを1回動かすだけで
 //! 十数回届く。値はその場でメモリに反映し、ファイルにはFLUSH_DELAYごとにまとめて書く。
@@ -21,35 +21,16 @@ use tauri_plugin_global_shortcut::{Modifiers, Shortcut};
 
 use crate::logfile;
 
+/// 範囲・既定値・画面から変えてよい項目(src/shared/settings.source.jsonから作る)。
+#[rustfmt::skip]
+#[path = "settings.generated.rs"]
+mod generated;
+use generated::*;
+
 pub const MIN_WINDOW_WIDTH: f64 = 420.0;
 pub const MIN_WINDOW_HEIGHT: f64 = 240.0;
-/// これより薄くすると、操作パネルごと見えなくなって戻せなくなる。
-const OVERLAY_OPACITY_MIN: f64 = 0.2;
-/// 薄くしたときの濃さの上限。これより濃いと薄くした意味が無い。
-const OVERLAY_FADED_OPACITY_MAX: f64 = 0.8;
-const TAPPING_TERM_MIN: f64 = 100.0;
-const TAPPING_TERM_MAX: f64 = 500.0;
-/// レイヤー名の長さの上限(文字数)。ツールバーやキーの色帯に収まるように。
-const LAYER_NAME_MAX_LENGTH: usize = 12;
 /// 名前を持てるレイヤーの数。Vialの上限(32)に合わせる。
 pub const MAX_LAYERS: usize = 32;
-/// 通常ウィンドウとオーバーレイを切り替えるショートカットの既定(src/shared/settings.tsと同じ)。
-pub const DEFAULT_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+K";
-
-/// 画面から変えてよい項目。ウィンドウの位置・モード・許可したデバイス・レイヤー名は専用の手順で書く。
-const RENDERER_SETTINGS_KEYS: [&str; 10] = [
-    "labelMode",
-    "tappingTerm",
-    "toggleShortcut",
-    "keyHeatmap",
-    "overlayOpacity",
-    "overlayAutoFade",
-    "overlayFadedOpacity",
-    "overlayBlur",
-    "overlayHand",
-    "showLayerTriggers",
-];
-
 /// ディスクへの書き込みをまとめる間隔。
 const FLUSH_DELAY: Duration = Duration::from_millis(400);
 
@@ -75,8 +56,6 @@ pub struct Bounds {
     pub width: i32,
     pub height: i32,
 }
-
-pub const DEFAULT_BOUNDS: Bounds = Bounds { x: 80, y: 80, width: 1180, height: 620 };
 
 /// オーバーレイで出す手(画面から変える。src/shared/settings.tsのOverlayHand)。
 /// 左右に分かれたキーボードのときだけ効く。片手にするかは画面が決め、幅はOverlayCropで届く。
@@ -260,16 +239,25 @@ fn number(value: Option<&Value>) -> Option<f64> {
 }
 
 fn clamp_opacity(value: Option<&Value>) -> f64 {
-    number(value).map_or(0.82, |n| n.clamp(OVERLAY_OPACITY_MIN, 1.0))
+    number(value)
+        .map_or(DEFAULT_OVERLAY_OPACITY, |n| n.clamp(OVERLAY_OPACITY_MIN, OVERLAY_OPACITY_MAX))
 }
 
 fn clamp_faded_opacity(value: Option<&Value>) -> f64 {
-    number(value).map_or(0.2, |n| n.clamp(0.0, OVERLAY_FADED_OPACITY_MAX))
+    number(value).map_or(DEFAULT_OVERLAY_FADED_OPACITY, |n| {
+        n.clamp(OVERLAY_FADED_OPACITY_MIN, OVERLAY_FADED_OPACITY_MAX)
+    })
 }
 
 fn clamp_tapping_term(value: Option<&Value>) -> i64 {
-    // QMKのTAPPING_TERMの既定値(engine/layerState.tsのDEFAULT_TAPPING_TERMと同じ)
-    number(value).map_or(200, |n| n.clamp(TAPPING_TERM_MIN, TAPPING_TERM_MAX).round() as i64)
+    number(value).map_or(DEFAULT_TAPPING_TERM, |n| {
+        n.clamp(TAPPING_TERM_MIN, TAPPING_TERM_MAX).round() as i64
+    })
+}
+
+/// 真偽値でなければ既定値。
+fn flag(value: Option<&Value>, default: bool) -> bool {
+    value.and_then(Value::as_bool).unwrap_or(default)
 }
 
 /// ショートカットとして使えるなら、そのまま返す。使えなければ既定。
@@ -360,31 +348,33 @@ pub fn sanitize(raw: &Value) -> Settings {
     let empty = Map::new();
     let value = raw.as_object().unwrap_or(&empty);
     Settings {
-        mode: if value.get("mode") == Some(&json!("overlay")) {
-            WindowMode::Overlay
-        } else {
-            WindowMode::Normal
+        mode: match value.get("mode").and_then(Value::as_str) {
+            Some("normal") => WindowMode::Normal,
+            Some("overlay") => WindowMode::Overlay,
+            _ => DEFAULT_MODE,
         },
-        label_mode: if value.get("labelMode") == Some(&json!("us")) {
-            LabelMode::Us
-        } else {
-            LabelMode::Jis
+        label_mode: match value.get("labelMode").and_then(Value::as_str) {
+            Some("jis") => LabelMode::Jis,
+            Some("us") => LabelMode::Us,
+            _ => DEFAULT_LABEL_MODE,
         },
-        normal_bounds: sanitize_bounds(value.get("normalBounds")).unwrap_or(DEFAULT_BOUNDS),
-        overlay_bounds: sanitize_bounds(value.get("overlayBounds")).unwrap_or(DEFAULT_BOUNDS),
+        normal_bounds: sanitize_bounds(value.get("normalBounds")).unwrap_or(DEFAULT_NORMAL_BOUNDS),
+        overlay_bounds: sanitize_bounds(value.get("overlayBounds"))
+            .unwrap_or(DEFAULT_OVERLAY_BOUNDS),
         overlay_opacity: clamp_opacity(value.get("overlayOpacity")),
-        overlay_auto_fade: value.get("overlayAutoFade") != Some(&Value::Bool(false)),
+        overlay_auto_fade: flag(value.get("overlayAutoFade"), DEFAULT_OVERLAY_AUTO_FADE),
         overlay_faded_opacity: clamp_faded_opacity(value.get("overlayFadedOpacity")),
-        overlay_blur: value.get("overlayBlur") == Some(&Value::Bool(true)),
+        overlay_blur: flag(value.get("overlayBlur"), DEFAULT_OVERLAY_BLUR),
         overlay_hand: match value.get("overlayHand").and_then(Value::as_str) {
+            Some("both") => OverlayHand::Both,
             Some("left") => OverlayHand::Left,
             Some("right") => OverlayHand::Right,
-            _ => OverlayHand::Both,
+            _ => DEFAULT_OVERLAY_HAND,
         },
-        show_layer_triggers: value.get("showLayerTriggers") == Some(&Value::Bool(true)),
+        show_layer_triggers: flag(value.get("showLayerTriggers"), DEFAULT_SHOW_LAYER_TRIGGERS),
         tapping_term: clamp_tapping_term(value.get("tappingTerm")),
         toggle_shortcut: sanitize_shortcut(value.get("toggleShortcut")),
-        key_heatmap: value.get("keyHeatmap") == Some(&Value::Bool(true)),
+        key_heatmap: flag(value.get("keyHeatmap"), DEFAULT_KEY_HEATMAP),
         granted_devices: sanitize_devices(value.get("grantedDevices")),
         layer_names: sanitize_layer_names(value.get("layerNames")),
     }
@@ -1040,5 +1030,23 @@ mod tests {
         assert_eq!(store.load().granted_devices.len(), 1);
         store.flush();
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn 既定の設定は_元に書いた既定値と同じ() {
+        let source: Value = serde_json::from_str(DEFAULTS_JSON).unwrap();
+        // 項目の過不足もここで分かる(structに足し忘れた・元に足し忘れた)
+        assert_eq!(serde_json::to_value(Settings::default()).unwrap(), source);
+        // 既定値そのものも検証を通る(ウィンドウの最小サイズや、使えるショートカットか)
+        assert_eq!(sanitize(&source), Settings::default());
+    }
+
+    #[test]
+    fn 真偽値でない値は_項目ごとの既定値になる() {
+        let settings =
+            sanitize(&json!({ "overlayAutoFade": 0, "overlayBlur": 1, "keyHeatmap": null }));
+        assert!(settings.overlay_auto_fade);
+        assert!(!settings.overlay_blur);
+        assert!(!settings.key_heatmap);
     }
 }
