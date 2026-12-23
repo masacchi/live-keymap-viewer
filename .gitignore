@@ -11,3 +11,6 @@ dist/
 
 # npm run shotsの出力
 .shots/
+
+# 並行の作業用のワークツリー(中に同じ設定ファイルがあり、検査が二重に読んで落ちる)
+.claude/worktrees/
