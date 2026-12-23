@@ -26,8 +26,8 @@ Bluetooth(BT)で使えるようにするための調査結果と、実装の計�
 
 > アプリのHIDはRustのhidapi(WindowsのHID API)で扱う(ARCHITECTURE.md §2)。§2.6のWebHIDでの
 > 見え方は、Chromiumを通したときのもの。hidapiではデバイスのパスが取れるので、USBかBTかはパスで分かる
-> (BTは`{00001812-…}`を含む)。往復・タイムアウト・照合は画面の側のTypeScript(`transport.ts`)にあるので、
-> §3の問題とP3はそのまま当てはまる。
+> (BTは`{00001812-…}`を含む)。往復・タイムアウト・照合は、デスクトップ版はRustの`link.rs`、ブラウザは
+> `transport.ts`にあり、規則は同じなので、§3の問題とP3はそのまま当てはまる。
 
 ## 1. 何が起きたか
 
@@ -236,6 +236,8 @@ OSからは答えることを確認した(§2.6)。残りは**アプリで**ど�
 
 **(a) タイムアウトを実測の往復時間から決める**(主な対策)— **実装済み**
 
+下はブラウザの`WebHidTransport`の名前で書く。デスクトップ版は`link.rs`の`RoundTrip`が同じ規則で行う。
+
 - `WebHidTransport`が往復時間を覚える。長くなったらすぐその値に、短くなったら1割ずつ寄せる
   (一瞬の詰まりで延びたタイムアウトは、速い応答が続くうちに戻る)
 - 呼び出し側が渡す`timeoutMs`は「最低値」として扱い、実際のタイムアウトは
@@ -252,13 +254,14 @@ OSからは答えることを確認した(§2.6)。残りは**アプリで**ど�
 
 `WebHidTransport`が、タイムアウトで諦めた要求の数(`abandoned`)を数え、届いた応答をその数だけ捨てる。
 応答ごと失われた場合に数え続けないよう、2秒の窓(`STALE_RESPONSE_WINDOW_MS`)を過ぎたら数え直す。
+デスクトップ版は`link.rs`の`StaleResponses`。
 テストは`tests/webhidTransport.test.ts`の「時間切れのあとの取り違え」。
 (b)だけでは往復がタイムアウトより長いときに読めない(何回送り直しても間に合わない)ので、(a)と組み合わせる。
 
 **(c) ポーリングの間隔**
 
-`KeyboardSession.runPolling`は「1往復 → 20msの残りを待つ」なので、往復が20msを超えれば
-自然に往復の速さで回る。変更は要らない。
+デスクトップ版の`poll.rs`も、ブラウザの`KeyboardSession.runPolling`も「1往復 → 20msの残りを待つ」なので、
+往復が20msを超えれば自然に往復の速さで回る。
 
 **テスト**: `tests/bluetoothLatency.test.ts`。`FirmwareBackedDevice`の`latencyMs`で
 §3の実験をそのまま再現し、往復250ms・500msで押したキーを正しい回に読むこと、USB並みならタイムアウトが
@@ -272,7 +275,7 @@ OSからは答えることを確認した(§2.6)。残りは**アプリで**ど�
 「遅くても壊れないこと」に絞ってよい。ただし裏の読み直しはmatrixのポーリングと同じキューに並ぶので、
 取り違え(P3(b))の影響を受ける場面は多い。また交互に並ぶと、そのあいだ(BTで1分ほど)押下を約1秒に1回しか
 読めないので、遅い接続では確認の要求1つにつき先に押下を3回読む(`KeyboardSession.pacedTransport`。
-押下は0.6秒ほどに1回、確認は2分ほど)。手動の「読み直す」は急いでいるはずなので間引かない。
+押下は0.6秒ほどに1回、確認は2分ほど。デスクトップ版はRustが`pace`で間引く)。手動の「読み直す」は急いでいるはずなので間引かない。
 
 ### P4. 出力先の切り替えや抜き差しに追従する — **再接続の土台は済み**
 
@@ -345,7 +348,7 @@ USBかBTかは往復時間の桁で分かる(USBは数ms、BTは450ms前後)。
 | `src-tauri/src/hid.rs` / `commands.rs` / `settings.rs`(Bluetoothの判定、覚えた名前で補う。済み) | P2 |
 | `src/renderer/src/hid/nativeHid.ts` / `components/DevicePicker.tsx`(前回のキーボードを先頭に、印。済み) | P2 |
 | `src/renderer/src/hid/deviceProbe.ts`(`0xFF`を返す機器をVialでないとして外す。済み) | P2 |
-| `src/renderer/src/hid/transport.ts`(`WebHidTransport`: 往復時間の記録、タイムアウトの延長。済み) | P3 |
+| `src-tauri/src/link.rs`(デスクトップ版) / `src/renderer/src/hid/transport.ts`(ブラウザ): 往復時間の記録、タイムアウトの延長。済み | P3 |
 | `src/renderer/src/session/keyboardConnection.ts`(抜き差し・切り替えへの追従。土台は済み) | P4 |
 | `src/renderer/src/session/keyboardSession.ts`(エラー時の通知、アンロックの最大値) | P4, P5 |
 | `src/renderer/src/hid/mockTransport.ts`(RMKと同じ動きのアンロック) | P5 |

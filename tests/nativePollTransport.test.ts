@@ -1,6 +1,6 @@
 /**
  * デスクトップ版の送り口(hid/nativeTransport.ts)。要求はすべてRustの1本のキュー(src-tauri/src/link.rs)に並べ、
- * 押下はRustが読み続けて、変わったときだけ知らせてくる(docs/design/native-polling.md)。
+ * 押下はRustが読み続けて、変わったときだけ知らせてくる(docs/ARCHITECTURE.md §6)。
  *
  * Rustの側は偽物(tests/fixtures/fakeNativeLink.ts)。ここでは、画面の側が「何をRustに頼み、
  * 返ってきたものをどう受け取るか」を確かめる。

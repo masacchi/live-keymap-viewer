@@ -52,6 +52,10 @@ pressed    = (row_bytes[col_byte] >> (col % 8)) & 1
 `via.c:257-271`が行の値を`(value>>24), (value>>16), (value>>8), value`の順(MSBが先)で詰めるため、
 `matrix_test.py:117`の`col_byte = len(row_data) - 1 - floor(col/8)`と一致する。
 
+RMKは要求を写してから押下を書き(`host/via/mod.rs`の`report.input_data = report.output_data`。`matrix.rs`の
+`read_all`が書くのは`ROW * ROW_LEN`バイトだけ)、残りは要求のまま(0)で返す。vial-qmkも行の分しか書かない。
+押下が変わらなければ応答も変わらないので、デスクトップ版は応答の32バイト全体を比べて変化を見る。
+
 **前提条件が2つある**:
 
 1. `via.c:251-255` — `vial_unlocked`でなければmatrix stateは返らない(キーロガー対策)。
@@ -230,14 +234,14 @@ Cornixの親指キーは`{"r": 11.93, "rx": 5, "ry": 4.75}` / `{"r": 23}` / `{"r
 ファームは1つのリクエストにつき1つのレスポンスを返すだけで、**リクエストとレスポンスを対応づけるIDが無い**。
 したがってホスト側でキューを持ち、前のレスポンスが来るまで次を送らない、という直列化が欠かせない。
 matrix stateのポーリング(8〜20ms間隔)とキーマップの読み出しを並行して送ると、取り違えが起きる。
-このアプリでは`src/renderer/src/hid/transport.ts`の`WebHidTransport`が、1本のキューで全リクエストを
-直列化する。ポーリングとキーマップの読み直しは同じキューに並ぶので、読み直しのあいだはmatrixの間隔が
+このアプリでは、デスクトップ版はRustの`src-tauri/src/link.rs`が、ブラウザは`src/renderer/src/hid/transport.ts`の
+`WebHidTransport`が、1本のキューで全リクエストを直列化する(読み続ける要求も同じキュー)。ポーリングとキーマップの読み直しは同じキューに並ぶので、読み直しのあいだはmatrixの間隔が
 延びるだけで、取り違えは起きない。
 
 ## 8. ポーリングの間隔
 
-- matrix state: vial-guiは20ms(`matrix_test.py:152`)。このアプリもふだんは20msで、往復が速い接続(USB)では8ms
-  (`session/pollInterval.ts`)。どちらも1往復ずつで、要求は重ねない。
+- matrix state: vial-guiは20ms(`matrix_test.py:152`)。このアプリもふだんは20msで、往復が速い接続(USB)では、デスクトップ版は4ms
+  (`src-tauri/src/poll.rs`)、ブラウザは8ms(`session/pollInterval.ts`)。どちらも1往復ずつで、要求は重ねない。
 - アンロックのポーリング: 200ms(`unlocker.py:104`)。
 
 ## 9. ライセンス
@@ -269,6 +273,7 @@ Cornix LP V1.12のファームに埋め込まれたソースパス(`.../rmk/src/
 | 項目 | vial-qmk(この文書の§1〜§9) | RMK v0.8.3 |
 |---|---|---|
 | matrix state | `data[2..]`、行ごとにMSBのバイトが先 | 同じ(USBで動作を確認済み) |
+| matrix stateの1行のバイト数 | `ceil(cols / 8)`(vial-guiも同じ) | `(COL + 8) / 8`(`matrix.rs`の`ROW_LEN`)。列が8の倍数のときだけ1バイト違い、Cornix LP(7列)は同じ。アプリの`decodeMatrixState`はvial-qmkの読み方(8の倍数の列のRMKのキーボードは読み違える。未対応) |
 | アンロックのカウンタ | 50から100msごとに1減る | **まだ押されていないアンロックキーの数**。全部押した瞬間に解除 |
 | アンロック進行中の状態 | ファームにタイムアウトが無い | 最後のポーリングから100msで解ける |
 | アンロック中のVIAコマンド | 通さない | 止める処理は見当たらない |

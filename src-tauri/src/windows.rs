@@ -42,9 +42,10 @@ const NORMAL_BACKGROUND: Color = Color(0x11, 0x15, 0x1a, 0xff);
 /// WebView2に渡す起動オプション。
 ///
 /// 隠れていてもタイマーを間引かせない。Chromiumの既定では、最小化したときや完全に隠れたときに
-/// タイマーが1秒に1回まで間引かれ、20msのmatrixポーリングが実質止まる。そのあいだに押した
-/// TG / DFを取りこぼし、戻ったときに表示するレイヤーがずれる。Tauriのbackground_throttlingは
-/// Windowsでは効かないので、Chromiumのスイッチで止める。
+/// タイマーが1秒に1回まで間引かれる。押下を読むのはRustのスレッド(poll.rs)なので関係ないが、
+/// 長押しの確定・アンロックのポーリング(200ms。1秒に1回になると、vial-qmkのキーボードは解けるまで
+/// 50秒かかる)・再接続の待ちは画面のタイマーで動く(docs/ARCHITECTURE.md §6)。Tauriの
+/// background_throttlingはWindowsでは効かないので、Chromiumのスイッチで止める。
 ///
 /// 先頭の--disable-featuresはwryが既定で渡しているもの。ここで上書きすると消えるので書き直す
 /// (IntensiveWakeUpThrottlingは隠れて5分たつと1分に1回まで間引く仕組み)。

@@ -158,6 +158,8 @@ tests/
   bluetoothLatency                            Bluetoothの遅さ(往復250〜500ms)でも正しい回に読めるか。
                                               本物の時間で待つので、ファイルを分けて並べて走らせる
   nativeHid                                   デスクトップ版のHID(RustのhidapiをWebHIDの形に)
+  nativePollTransport / nativePollSession /   デスクトップ版の送り口・セッション・集計(Rustの側は偽物の
+  nativePollStats                             fixtures/fakeNativeLink.ts)
   otherKeyboard                               Cornix以外のキーボード(別の機種を名乗るモック)
   keyboardView / panels                       SVGの描画と部品(react-dom/serverで静的に)
   pdfExport                                   PDFに添付するkeymap.json・メタデータ・印刷用の1枚
@@ -168,7 +170,8 @@ tests/
   keyCapMemo                                  押下が変わったキーだけ描き直すこと(KeyCapのメモ化)
 
 src-tauri/src/*.rsの#[cfg(test)]              設定の検証・画面外からの復帰・ログの時刻など
-                                              (npm run check:rustで動く)
+                                              (npm run check:rustで動く)。link.rs / poll.rsは、キュー・
+                                              照合・タイムアウト・読み続ける規則を、偽のIoで時刻を決めて回す
 ```
 
 ### モックデバイス
@@ -452,7 +455,9 @@ Tap Dance無しのキーボードで、読み込み → 描画 → 押下 → �
    待つ処理(HID・ウィンドウの作り直し)は`async`にする(asyncでないコマンドはメインスレッドで動く)
 4. Rustから画面へ知らせるときはイベントを使う。**このウィンドウ宛て**(`emit_to`)のものは、画面で
    `getCurrentWebviewWindow().listen`で受ける(`platform/tauri.ts`の`subscribe(…, true)`)。
-   全ウィンドウ宛ての`listen`で受けると、ほかのウィンドウ宛てのものまで届く
+   全ウィンドウ宛ての`listen`で受けると、ほかのウィンドウ宛てのものまで届く。続けて何度も送るもの
+   (押下の変化)は、コマンドの引数に渡したChannelで送る。キーボードへの要求を足すときは、
+   `link.rs`のキューを通す(書く用のハンドルに直に書かない)
 5. 撮影用の`window.api`([scripts/shots/preload.cjs](../scripts/shots/preload.cjs))にも同じ関数を足す
    (無いと、撮影で呼んだところで止まる)
 

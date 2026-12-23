@@ -1,6 +1,6 @@
 /**
  * デスクトップ版のセッション。押下はRustが読み続け、変わったときだけ知らせてくる
- * (Transport.startPolling。docs/design/native-polling.md)。画面の側のループ(runPolling)は回さない。
+ * (Transport.startPolling。docs/ARCHITECTURE.md §6)。画面の側のループ(runPolling)は回さない。
  *
  * Rustの側は偽物(tests/fixtures/fakeNativeLink.ts)で、知らせはテストが流す。ブラウザとモックは
  * startPollingを持たないので、いままでのループのまま(tests/keyboardSession.test.tsなど)。

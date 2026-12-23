@@ -5,6 +5,10 @@
  *                                                  ‖ 止めずに並べて読む
  *                                              reload(変わっていたらポーリングを入れ替える)
  *
+ * matrixポーリングは2通り。デスクトップ版(Transport.startPollingがある)ではRustが読み続け、
+ * 押下が変わったときだけ知らせてくる(runNativePolling)。ブラウザとモックでは、ここで1往復ずつ
+ * 読み続ける(runPolling)。
+ *
  * Reactから切り離してあるのは、非同期の後始末を確実にするため。フックの中でsetIntervalと
  * refを組み合わせると、次のことが起きやすい。
  *
@@ -22,9 +26,10 @@
 
 import type { ReportLevel } from '../../../shared/ipc'
 import { emptyMatrix, LayerEngine, type LayerSnapshot } from '../engine/layerState'
-import { type Transport, TransportError } from '../hid/transport'
+import { type PollEvent, type PollHandle, type Transport, TransportError } from '../hid/transport'
 import {
   type DefinitionCache,
+  decodeMatrixState,
   getMatrixState,
   getUnlockStatus,
   type KeyboardSnapshot,
@@ -33,6 +38,7 @@ import {
   type LoadProgress,
   loadCachedKeyboard,
   loadKeyboard,
+  matrixPollSpec,
   nextUnlockAction,
   reloadKeymap,
   toCachedKeymap,
@@ -41,6 +47,7 @@ import {
 } from '../hid/vial'
 import { buildGeometry, type KeyboardGeometry } from '../layout/geometry'
 import { messages } from '../messages'
+import { ClockBridge } from './clockBridge'
 import { LatencyStats } from './latencyStats'
 import { PollInterval } from './pollInterval'
 import { matrixKey, RoundTripStats, SLOW_LINK_MS } from './roundTripStats'
@@ -52,10 +59,9 @@ export const UNLOCK_POLL_MS = 200
 /**
  * 応答が返らないまま、これだけ続いたら切れたと見なす(ms)。
  *
- * 短くすると、**ウィンドウの枠をドラッグしているあいだに切断される**おそれがある。Windowsでは
- * 移動・リサイズのドラッグ中にウィンドウのメッセージループが止まり、応答が画面に届かなくなる
- * ことがある(数秒のドラッグで切断 → 再接続 → キーマップの丸ごと読み直し、になる)。
- * OSやファームの省電力で一瞬詰まるのも同じ。
+ * 短くすると、Bluetoothの一瞬の途切れや、OS・ファームの省電力で詰まったときに切断される
+ * (切断 → 再接続 → キーマップの丸ごと読み直し、になる)。ブラウザでは、ウィンドウのドラッグ中に
+ * 応答が画面に届かなくなることもある。
  *
  * 回数ではなく時間で数えるのは、往復が遅いほど1回の失敗に時間がかかるため
  * (USBは600ms/回、BTではもっと)。待っているあいだは最後の表示のまま読み続ける。
@@ -82,8 +88,8 @@ const BACKGROUND_PACE_TIMEOUT_MS = 2000
 /**
  * タイムアウト(相手が詰まっているだけかもしれない)か、それ以外の失敗か。
  *
- * WebHidTransportはタイムアウトだけをTransportErrorにし、書き込みそのものの失敗
- * (デバイスが消えた・開けていない)は元の例外をそのまま投げる(hid/transport.ts)。
+ * WebHidTransportとNativeTransportはタイムアウトだけをTransportErrorにし、書き込みそのものの失敗
+ * (デバイスが消えた・開けていない)はほかの例外を投げる(hid/transport.ts・nativeTransport.ts)。
  */
 function isTimeout(error: unknown): boolean {
   return error instanceof TransportError
@@ -135,7 +141,7 @@ export interface SessionState {
 }
 
 export interface SessionOptions {
-  /** 押下を読むふだんの間隔(ms)。往復が速い接続では縮める(pollInterval.ts)。 */
+  /** 画面の側で読み続けるときの、ふだんの間隔(ms)。往復が速い接続では縮める(pollInterval.ts)。 */
   matrixPollMs?: number
   unlockPollMs?: number
   /** 時計。テストで差し替える。 */
@@ -213,6 +219,8 @@ export class KeyboardSession {
   private readonly keymapCache: KeymapCache | undefined
   /** キャッシュで始めたときに、裏で確認するキーマップ。ポーリングに入ったら消える。 */
   private pendingVerify: KeyboardSnapshot | null = null
+  /** Rustが読み続けているもの(デスクトップ版)。止めるとき・差し替えるときに使う。 */
+  private nativePoll: PollHandle | null = null
   private tappingTerm: number | undefined
 
   constructor(
@@ -384,6 +392,7 @@ export class KeyboardSession {
     this.generation++
     this.listeners.clear()
     if (this.decisionTimer !== null) clearTimeout(this.decisionTimer)
+    this.nativePoll = null // 閉じればRustも読み続けるのをやめる
     await this.transport.close().catch(() => undefined)
   }
 
@@ -408,6 +417,10 @@ export class KeyboardSession {
       close: async () => undefined,
       send: async (request, options) => {
         const slow = (base.roundTripMs ?? 0) >= SLOW_LINK_MS
+        // Rustが読み続けているときは、押下を読んだ回数が画面に届かないので、間引くのもRustに任せる
+        if (base.startPolling) {
+          return base.send(request, slow ? { ...options, pace: BACKGROUND_PACE_READS } : options)
+        }
         if (slow) await this.waitForReads(readsAtLastSend + BACKGROUND_PACE_READS, gen)
         readsAtLastSend = this.matrixReads
         return base.send(request, options)
@@ -445,7 +458,7 @@ export class KeyboardSession {
    * レイヤーが出るまで「判定時間」ではなく「応答2回分」(0.5〜1秒)かかる。離したことは、BLEでは
    * キーを離したときに通信が起きてすぐ分かるはずなので、それまでは押したままとみなす
    * (LayerEngine.advance。前提はログで確かめる。session/roundTripStats.ts)。
-   * USB(8msごと)でも、判定が次の読み取りを待たなくなるだけで、害は無い。
+   * USB(数msごと)でも、判定が次の読み取りを待たなくなるだけで、害は無い。
    */
   private scheduleDecision(gen: number, engine: LayerEngine): void {
     if (this.decisionTimer !== null) clearTimeout(this.decisionTimer)
@@ -493,6 +506,10 @@ export class KeyboardSession {
 
   private fail(error: unknown): void {
     this.generation++ // 動いているループを止める
+    // Rustにも読み続けるのをやめさせる(再接続までのあいだ、キーボードに話しかけ続けないように)
+    const poll = this.nativePoll
+    this.nativePoll = null
+    void poll?.stop().catch(() => undefined)
     this.update({
       status: 'error',
       reloading: false,
@@ -588,8 +605,8 @@ export class KeyboardSession {
   /**
    * キャッシュで出した表示を、裏で読み直して確認する。
    *
-   * ポーリングは止めない。要求は1本のキューに並ぶ(hid/transport.ts)ので、確認している
-   * あいだはmatrixの間隔が延びるだけで、押下の表示は生きたままになる。
+   * ポーリングは止めない。要求は1本のキューに並ぶ(デスクトップ版はRustのlink.rs、ブラウザは
+   * hid/transport.ts)ので、確認しているあいだはmatrixの間隔が延びるだけで、押下の表示は生きたままになる。
    * 違っていたら新しいキーマップでエンジンを作り直し、ポーリングを入れ替える。
    *
    * 失敗しても表示は壊さない。キャッシュのまま使い続け、手動の読み直しに任せる。
@@ -635,6 +652,12 @@ export class KeyboardSession {
     // (アンロックが要るキーボードでは、それが済んでここに来る)
     const verify = this.pendingVerify
     this.pendingVerify = null
+    if (this.transport.startPolling) {
+      // Rustが読み続けるのを受け付けてから確認を始める。先に確認の要求が届くと、paceが効かない
+      await this.runNativePolling(gen, snapshot, engine)
+      if (verify && this.alive(gen)) void this.verifyCached(gen, verify)
+      return
+    }
     if (verify) void this.verifyCached(gen, verify)
     /** 応答が返らなくなった時刻。1回でも読めたらnullに戻る。 */
     let stalledSince: number | null = null
@@ -703,6 +726,99 @@ export class KeyboardSession {
         const rest = this.pollInterval.ms - (this.now() - started)
         await this.sleep(Math.max(0, rest))
       }
+    } catch (error) {
+      if (this.alive(gen)) this.fail(error)
+    }
+  }
+
+  /**
+   * Rustに押下を読み続けてもらう(デスクトップ版)。Rustは押下が変わったときなどだけ知らせてくるので、
+   * 画面の側では読みに行かない。読み続けているのを受け付けたらresolveする(知らせはそのあとも届く)。
+   *
+   * 「応答待ち」と切断の決め方(STALL_LIMIT_MS)・長押しのタイマー・遅れのログは、runPollingと同じ。
+   * 時刻はRustで応答を受けた時刻を自分の時計に直して使う(ClockBridge)。layersAt(画面に出るまでを
+   * 測る始まり)だけは、知らせを受けた時刻にする(runPollingで応答を受けた時刻に当たる)。
+   */
+  private async runNativePolling(
+    gen: number,
+    snapshot: KeyboardSnapshot,
+    engine: LayerEngine
+  ): Promise<void> {
+    const startPolling = this.transport.startPolling?.bind(this.transport)
+    if (!startPolling) return
+    const clock = new ClockBridge()
+    /** 押下が変わった回と変わらなかった回の往復。ROUND_TRIP_LOG_MSごとにログに残す。 */
+    const roundTrips = new RoundTripStats()
+    let statsLoggedAt = this.now()
+    /** 応答が返らなくなった時刻(Rustの時刻を直したもの)。1回でも読めたらnullに戻る。 */
+    let stalledSince: number | null = null
+    let roundTripPublishedAt = Number.NEGATIVE_INFINITY
+
+    const onEvent = (event: PollEvent): void => {
+      if (!this.alive(gen)) return
+      const received = this.now()
+      if (event.kind === 'failed') {
+        // 書けない・デバイスが消えた。待っても直らない
+        this.fail(event.error)
+        return
+      }
+      const at = clock.toLocal(event.at, received)
+      switch (event.kind) {
+        case 'timeout': {
+          stalledSince ??= at
+          if (at - stalledSince >= STALL_LIMIT_MS) {
+            this.fail(event.error)
+            return
+          }
+          if (!this.current.stalled) this.update({ stalled: true })
+          return
+        }
+        case 'data': {
+          if (stalledSince !== null) {
+            stalledSince = null
+            this.update({ stalled: false })
+          }
+          const matrix = decodeMatrixState(event.data, snapshot.rows, snapshot.cols)
+          this.publishLayers(engine.update(matrix, at), received)
+          this.scheduleDecision(gen, engine)
+          return
+        }
+        case 'stats': {
+          const { stats } = event
+          this.latency.addReadBatch(stats)
+          roundTrips.addBins(stats.roundTripChanged, true)
+          roundTrips.addBins(stats.roundTripUnchanged, false)
+          if (received - statsLoggedAt >= ROUND_TRIP_LOG_MS) {
+            statsLoggedAt = received
+            const line = roundTrips.flush()
+            if (line) this.log?.('info', line)
+          }
+          const latencyLine = this.latency.flushIfDue(received, stats.targetMs)
+          if (latencyLine) this.log?.('info', latencyLine)
+          if (
+            stats.roundTripMs !== null &&
+            received - roundTripPublishedAt >= ROUND_TRIP_PUBLISH_MS
+          ) {
+            roundTripPublishedAt = received
+            const rounded = Math.round(stats.roundTripMs)
+            if (rounded !== this.current.roundTripMs) this.update({ roundTripMs: rounded })
+          }
+          return
+        }
+      }
+    }
+
+    // 差し替えるとき(読み直しでキーマップが変わった)は、前のものを止めてから始める
+    const previous = this.nativePoll
+    this.nativePoll = null
+    void previous?.stop().catch(() => undefined)
+    try {
+      const handle = await startPolling(matrixPollSpec(POLL_RETRY_MS), onEvent)
+      if (!this.alive(gen)) {
+        void handle.stop().catch(() => undefined)
+        return
+      }
+      this.nativePoll = handle
     } catch (error) {
       if (this.alive(gen)) this.fail(error)
     }

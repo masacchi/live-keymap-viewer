@@ -8,6 +8,8 @@
  * 実機のログで確かめられるようにする。
  */
 
+import type { LatencyBins } from '../hid/transport'
+
 /** 何も変わらないときの往復がこれ以上なら、遅い接続(Bluetooth)とみなしてログに残す。 */
 export const SLOW_LINK_MS = 100
 
@@ -29,6 +31,14 @@ export class RoundTripStats {
 
   add(ms: number, changed: boolean): void {
     ;(changed ? this.changed : this.unchanged).push(ms)
+  }
+
+  /** Rustが1ms刻みの箱に数えた分をまとめて足す(デスクトップ版)。値は箱のms(1ms刻み)になる。 */
+  addBins(bins: LatencyBins, changed: boolean): void {
+    const values = changed ? this.changed : this.unchanged
+    for (const [ms, count] of bins.counts) {
+      for (let i = 0; i < count; i++) values.push(ms)
+    }
   }
 
   /**

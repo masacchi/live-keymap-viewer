@@ -4,7 +4,11 @@
  *
  * 押下を読むたびに呼ばれるので、値は1ms刻みの箱に数えるだけにする。値を取っておかないので、
  * 8msごとに読んでも配列は伸びず、残すときの並べ替えも無い。
+ *
+ * デスクトップ版では押下をRustが読むので、読む間隔と往復はRustが同じ1ms刻みの箱に数え、1秒ごとに
+ * まとめて送ってくる(addReadBatch)。行の形は同じ。
  */
+import type { LatencyBins, PollStats } from '../hid/transport'
 
 /** 箱の上限(ms)。これを超える値はこの箱に数える(最大だけは正しい値を覚える)。タイムアウトの上限が2秒なので、それより先の分かれ方は要らない。 */
 export const LATENCY_HISTOGRAM_MAX_MS = 2000
@@ -30,6 +34,21 @@ export class LatencyHistogram {
     this.bins[bin]++
     this.total++
     if (this.maximum === null || ms > this.maximum) this.maximum = ms
+  }
+
+  /**
+   * 箱ごとの回数をまとめて足す(Rustが数えた分)。msは1ms刻みで来るが、念のためaddと同じく丸めて収める。
+   * 最大は、来た最大(丸めない値)と比べて大きい方。
+   */
+  addBins(bins: LatencyBins): void {
+    for (const [ms, count] of bins.counts) {
+      const bin = Math.min(LATENCY_HISTOGRAM_MAX_MS, Math.max(0, Math.round(ms)))
+      this.bins[bin] += count
+      this.total += count
+    }
+    if (bins.max !== null && (this.maximum === null || bins.max > this.maximum)) {
+      this.maximum = bins.max
+    }
   }
 
   get count(): number {
@@ -89,6 +108,18 @@ export class LatencyStats {
     if (intervalMs !== null) this.interval.add(intervalMs)
     this.roundTrip.add(roundTripMs)
     if (changed) this.changes++
+  }
+
+  /**
+   * Rustが読んだ分をまとめて足す(デスクトップ版)。往復は、変わった回と変わらなかった回を合わせて数える。
+   * 読む間隔を切り替えた回数もここに載ってくる(addSwitchは呼ばない)。
+   */
+  addReadBatch(stats: PollStats): void {
+    this.interval.addBins(stats.interval)
+    this.roundTrip.addBins(stats.roundTripChanged)
+    this.roundTrip.addBins(stats.roundTripUnchanged)
+    this.changes += stats.changes
+    this.switches += stats.switches
   }
 
   /** 押下が画面に出た。reflectMsは応答から反映まで、paintMsは反映から描画まで。 */
